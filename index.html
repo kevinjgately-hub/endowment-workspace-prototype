@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>Wrenfield Investment Office</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app shell, sticky top bar with views, one working canvas per view; review view is a two-pane source vs. extraction split */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface-2:#eef1f4; --line:#d9dfe5; --fg:#16212b; --muted:#5b6875;
+  --accent:#1d5b79; --accent-soft:#dcebf2; --accent-fg:#ffffff;
+  --ok:#2f7d4f; --ok-soft:#e1f1e6; --warn:#a1620b; --warn-soft:#fbefd9; --crit:#b4332e; --crit-soft:#f8e1df;
+  --paper:#ffffff; --paper-ink:#1b1b1b; --paper-line:#cfcfcf; --hl:#ffd54a66; --hl-line:#e0a800;
+  --policy:#8a6d3b;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f161c; --surface:#16202a; --surface-2:#1c2833; --line:#2a3a47; --fg:#e4eaef; --muted:#93a3b1;
+  --accent:#6fb3d2; --accent-soft:#1b3443; --accent-fg:#0b1218;
+  --ok:#6cc08d; --ok-soft:#173326; --warn:#e3a94a; --warn-soft:#3a2c14; --crit:#ec7b72; --crit-soft:#3d1e1c;
+  --paper:#f4f2ee; --paper-ink:#1b1b1b; --paper-line:#c9c5bd; --hl:#ffd54a77; --hl-line:#e0a800; --policy:#c9a66b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161c; --surface:#16202a; --surface-2:#1c2833; --line:#2a3a47; --fg:#e4eaef; --muted:#93a3b1;
+  --accent:#6fb3d2; --accent-soft:#1b3443; --accent-fg:#0b1218;
+  --ok:#6cc08d; --ok-soft:#173326; --warn:#e3a94a; --warn-soft:#3a2c14; --crit:#ec7b72; --crit-soft:#3d1e1c;
+  --paper:#f4f2ee; --paper-ink:#1b1b1b; --paper-line:#c9c5bd; --hl:#ffd54a77; --hl-line:#e0a800; --policy:#c9a66b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:1.45rem} h2{font-size:1.05rem} h3{font-size:.95rem}
+.num,td.n,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:10px}
+.brand{display:flex;flex-direction:column;line-height:1.15}
+.brand b{font-family:var(--f-display);font-size:1rem}
+.brand span{font-size:.75rem;color:var(--muted)}
+nav.tabs{display:flex;gap:2px;flex-wrap:wrap}
+nav.tabs a{color:var(--muted);text-decoration:none;padding:7px 12px;border-radius:6px;font-weight:500;display:flex;gap:6px;align-items:center}
+nav.tabs a:hover{background:var(--surface-2);color:var(--fg)}
+nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
+.badge{background:var(--warn);color:var(--surface);border-radius:999px;font-size:.7rem;padding:0 6px;font-weight:700;min-width:18px;text-align:center}
+.proto{margin-left:auto;font-size:.72rem;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+main .wrap{padding-block:22px 60px;display:flex;flex-direction:column;gap:18px}
+.pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.pagehead p{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.card h2{margin-bottom:10px}
+.card .sub{color:var(--muted);font-size:.8rem;margin-top:-6px;margin-bottom:12px}
+.grid{display:grid;gap:16px}
+.g-kpi{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.g-2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media (max-width:900px){.g-2{grid-template-columns:minmax(0,1fr)}}
+.kpi .lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.kpi .val{font-family:var(--f-display);font-size:1.6rem;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .foot{font-size:.78rem;color:var(--muted);margin-top:2px}
+.pos{color:var(--ok)} .neg{color:var(--crit)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;padding:8px 14px;font-weight:500}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+.btn.sm{padding:4px 10px;font-size:.82rem}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th.n,td.n{text-align:right;white-space:nowrap}
+tr.grp td{background:var(--surface-2);font-weight:600;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+tr.flash td{animation:flash 2.4s ease-out}
+@keyframes flash{0%{background:var(--ok-soft)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){tr.flash td{animation:none;background:var(--ok-soft)}}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.crit{background:var(--crit-soft);color:var(--crit)} .pill.info{background:var(--accent-soft);color:var(--accent)} .pill.mute{background:var(--surface-2);color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.muted{color:var(--muted)} .small{font-size:.8rem}
+.notice{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r);padding:10px 14px;font-size:.86rem}
+.notice.warn{background:var(--warn-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.notice.info{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+.notice.ok{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}
+/* allocation bars */
+.alloc{display:flex;flex-direction:column;gap:11px}
+.alloc .ar{display:grid;grid-template-columns:130px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:.84rem}
+.alloc .track{position:relative;height:14px;background:var(--surface-2);border-radius:3px}
+.alloc .range{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--policy) 22%,transparent);border-left:1px solid var(--policy);border-right:1px solid var(--policy)}
+.alloc .bar{position:absolute;top:3px;bottom:3px;left:0;background:var(--accent);border-radius:2px}
+.alloc .tgt{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:8px;margin-right:5px;vertical-align:middle;border-radius:2px}
+svg text{fill:var(--muted);font-family:var(--f-body);font-size:11px}
+/* add data */
+.steps{display:flex;gap:8px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.steps span{padding:4px 10px;border-radius:999px;background:var(--surface-2)}
+.steps span.on{background:var(--accent);color:var(--accent-fg)}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:26px;text-align:center;color:var(--muted);background:var(--surface)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.files{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.file{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--surface);color:var(--fg)}
+.file:hover{border-color:var(--accent)}
+.file.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.file .ic{flex:none;width:34px;height:42px;border-radius:3px;background:var(--crit-soft);color:var(--crit);font-size:.62rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-family:var(--f-mono)}
+.file .ic.csv{background:var(--ok-soft);color:var(--ok)}
+.file b{display:block;font-size:.88rem} .file span{font-size:.77rem;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:.82rem}
+.field label,.fl{font-weight:600;font-size:.76rem;color:var(--muted)}
+select,input[type=text],textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{resize:vertical;min-height:70px;line-height:1.5}
+.checks{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.chk{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-size:.84rem;background:var(--surface)}
+.chk input{margin-top:3px;accent-color:var(--accent)}
+.chk small{display:block;color:var(--muted);font-size:.75rem}
+.proc{display:flex;flex-direction:column;gap:8px;font-size:.88rem}
+.proc div{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.proc div.done{color:var(--fg)}
+.proc div.done::before{content:"✓";color:var(--ok);font-weight:700;width:14px}
+.proc div:not(.done)::before{content:"";width:14px}
+.proc div.run::before{content:"…";color:var(--accent);font-weight:700}
+/* review */
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){.split{grid-template-columns:minmax(0,1fr)}}
+.srcpane{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px);max-height:calc(100vh - 90px);overflow:auto}
+.srcbar{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);margin-bottom:10px;gap:10px;flex-wrap:wrap}
+.paper{background:var(--paper);color:var(--paper-ink);padding:30px 32px;box-shadow:0 1px 4px rgba(0,0,0,.18);font-family:Georgia,"Times New Roman",serif;font-size:12.5px;line-height:1.5;margin-bottom:14px;min-width:0}
+.paper h4{font-family:Georgia,serif;font-size:15px;margin:0 0 2px}
+.paper .pg{font-family:var(--f-body);font-size:10px;color:#777;text-align:right;margin-top:16px}
+.paper table{font-size:12px;font-family:Georgia,serif}
+.paper td{border-bottom:1px solid var(--paper-line);padding:4px 6px;color:var(--paper-ink)}
+.paper td.n{font-family:Georgia,serif}
+.paper .hd{display:flex;justify-content:space-between;border-bottom:2px solid var(--paper-ink);padding-bottom:8px;margin-bottom:12px;gap:12px}
+.paper .fn{font-size:10.5px;color:#444;margin-top:10px}
+[data-src]{border-radius:2px;transition:background .2s, box-shadow .2s;cursor:pointer}
+[data-src].hl{background:var(--hl);box-shadow:0 0 0 2px var(--hl-line)}
+.fields{display:flex;flex-direction:column;gap:10px}
+.fgroup{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-top:6px;display:flex;align-items:center;gap:8px}
+.fx{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:11px 13px;display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:6px 14px;align-items:center;cursor:pointer}
+@media (max-width:560px){.fx{grid-template-columns:minmax(0,1fr)}}
+.fx.flag{border-color:color-mix(in srgb,var(--warn) 60%,var(--line));box-shadow:inset 3px 0 0 var(--warn)}
+.fx.flag.res{box-shadow:inset 3px 0 0 var(--ok);border-color:var(--line)}
+.fx.active{outline:2px solid var(--accent);outline-offset:-1px}
+.fx .lb{font-weight:600;font-size:.86rem}
+.fx .meta{font-size:.74rem;color:var(--muted);grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fx > input{font-family:var(--f-mono);text-align:right}
+.fx .msg{grid-column:1/-1;font-size:.8rem}
+.fx .act{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:9px;margin-top:2px}
+.conf{font-family:var(--f-mono);font-size:.72rem}
+.approvebar{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(0,0,0,.06);margin-bottom:env(safe-area-inset-bottom,0px)}
+.diff{font-size:.8rem;color:var(--muted)}
+.diff b{color:var(--fg);font-family:var(--f-mono);font-weight:500}
+/* report */
+.rep{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.rep{grid-template-columns:minmax(0,1fr)}}
+.repdoc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:28px 30px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.repdoc section{display:flex;flex-direction:column;gap:10px;min-width:0}
+.repdoc .eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:600}
+.repdoc h2{font-size:1.15rem}
+.cite{font-size:.68rem;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 4px;margin-left:3px;font-family:var(--f-mono);white-space:nowrap;cursor:help}
+.commentary p{margin:0 0 8px;max-width:72ch}
+.commentary[contenteditable=true]{outline:1px dashed var(--accent);outline-offset:6px;border-radius:2px}
+.audit li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.audit{list-style:none;margin:0;padding:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.88rem;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.lag{font-size:.7rem}
+@media (max-width:560px){.alloc .ar{grid-template-columns:96px minmax(0,1fr) 70px;font-size:.78rem}.paper{padding:18px}.repdoc{padding:18px}.audit li{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="top"><div class="wrap">
+  <div class="brand"><b>Wrenfield College</b><span>Investment Office · $1.84B endowment</span></div>
+  <nav class="tabs" id="tabs">
+    <a href="#dashboard" data-v="dashboard">Dashboard</a>
+    <a href="#add" data-v="add">Add data</a>
+    <a href="#queue" data-v="queue">Review <span class="badge" id="qbadge" hidden>0</span></a>
+    <a href="#report" data-v="report">IC report</a>
+    <a href="#audit" data-v="audit">Audit trail</a>
+  </nav>
+  <span class="proto">Prototype · fictional data · extraction simulated</span>
+</div></header>
+<main><div class="wrap" id="view"></div></main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- Fictional data ---------- */
+const USER = "Dana Reyes, Investment Analyst";
+const Q = "Q3 2026", QEND = "9/30/2026", PRIOR = "6/30/2026";
+const CLASSES = [
+  {k:"ge", name:"Global Equity", tgt:38, lo:30, hi:45},
+  {k:"pe", name:"Private Equity", tgt:18, lo:12, hi:22},
+  {k:"vc", name:"Venture Capital", tgt:7, lo:4, hi:10},
+  {k:"hf", name:"Absolute Return", tgt:15, lo:10, hi:20},
+  {k:"ra", name:"Real Assets", tgt:10, lo:6, hi:14},
+  {k:"fi", name:"Fixed Income", tgt:10, lo:7, hi:15},
+  {k:"ca", name:"Cash", tgt:2, lo:0, hi:5},
+];
+// nav in $M; returns in %; privates carry IRR/TVPI and PME spread
+const funds = [
+  {id:"alder", name:"Alderbrook Global Equity", cls:"ge", nav:312.4, asOf:QEND, src:"Custodian feed", bm:"MSCI ACWI", r:[5.8,6.1,18.2,17.4,9.6,9.1]},
+  {id:"kest", name:"Kestrel Emerging Markets", cls:"ge", nav:96.0, asOf:QEND, src:"Custodian feed", bm:"MSCI EM", r:[7.9,8.4,14.0,15.1,4.2,4.9]},
+  {id:"acwi", name:"Global Equity Index Fund", cls:"ge", nav:258.1, asOf:QEND, src:"Custodian feed", bm:"MSCI ACWI IMI", r:[6.0,6.0,17.5,17.5,9.0,9.0]},
+  {id:"ridge", name:"Ridgeline Capital Partners IV", cls:"pe", nav:88.6, asOf:PRIOR, src:"GP statement Q2", priv:{commit:100, unfunded:25.59, irr:14.1, tvpi:1.41, pme:2.3, vint:2021}},
+  {id:"cobalt", name:"Cobalt Ridge Growth Equity III", cls:"pe", nav:74.2, asOf:QEND, src:"GP statement Q3", priv:{commit:75, unfunded:9.8, irr:11.6, tvpi:1.33, pme:0.9, vint:2020}},
+  {id:"summit", name:"Summit Lane Buyout VI", cls:"pe", nav:61.5, asOf:QEND, src:"GP statement Q3", priv:{commit:80, unfunded:31.2, irr:9.4, tvpi:1.18, pme:-1.1, vint:2022}},
+  {id:"peo", name:"Other private equity (14 funds)", cls:"pe", nav:128.3, asOf:PRIOR, src:"GP statements Q2, rolled forward", agg:true},
+  {id:"harbor", name:"Harbor Point Ventures VII", cls:"vc", nav:52.8, asOf:PRIOR, src:"GP statement Q2", priv:{commit:60, unfunded:17.1, irr:18.9, tvpi:1.62, pme:5.4, vint:2019}},
+  {id:"vco", name:"Other venture capital (9 funds)", cls:"vc", nav:96.4, asOf:PRIOR, src:"GP statements Q2, rolled forward", agg:true},
+  {id:"larch", name:"Larchmont Multi-Strategy", cls:"hf", nav:142.0, asOf:QEND, src:"Administrator", bm:"HFRI FoF Composite", r:[2.4,2.0,8.1,7.0,5.9,4.4]},
+  {id:"sable", name:"Sable Point Credit Opportunities", cls:"hf", nav:114.3, asOf:QEND, src:"Administrator", bm:"HFRI RV", r:[1.6,1.9,7.2,7.9,6.1,5.6]},
+  {id:"merid", name:"Meridian Timber & Infrastructure II", cls:"ra", nav:63.7, asOf:QEND, src:"GP statement Q3", priv:{commit:70, unfunded:12.4, irr:8.7, tvpi:1.22, pme:1.6, vint:2019}},
+  {id:"west", name:"Westfall Real Estate Partners V", cls:"ra", nav:48.9, asOf:PRIOR, src:"GP statement Q2", priv:{commit:50, unfunded:6.3, irr:6.2, tvpi:1.09, pme:-2.4, vint:2018}},
+  {id:"rao", name:"Other real assets (6 funds)", cls:"ra", nav:64.1, asOf:PRIOR, src:"GP statements Q2, rolled forward", agg:true},
+  {id:"north", name:"Northgate Core Fixed Income", cls:"fi", nav:186.2, asOf:QEND, src:"Custodian feed", bm:"Bloomberg US Agg", r:[2.1,1.9,5.4,5.1,1.2,0.9]},
+  {id:"cash", name:"Cash & equivalents", cls:"ca", nav:49.6, asOf:QEND, src:"Custodian feed", bm:"90-day T-bill", r:[1.2,1.2,4.9,4.9,4.1,4.1]},
+];
+const TOTAL_PERF = {periods:["QTD","1 yr","3 yr","5 yr","10 yr"], fund:[4.1,12.9,10.6,7.1,9.0], policy:[4.5,13.4,10.9,6.9,8.7]};
+const FY = {years:["FY17","FY18","FY19","FY20","FY21","FY22","FY23","FY24","FY25","FY26"], fund:[12.4,7.9,5.6,2.1,31.8,-3.4,5.9,9.6,10.8,12.6], policy:[11.6,7.6,6.2,3.0,27.9,-4.8,6.6,10.1,10.2,13.1]};
+const upcoming = [{fund:"Summit Lane Buyout VI", amt:3.1, due:"12/3/2026", status:"Approved 11/18"}];
+
+const audit = [
+  {t:"Nov 21, 2026 4:12 PM", who:"M. Chen, Director of Investments", what:"Approved Q3 2026 statement for Meridian Timber & Infrastructure II", det:"NAV $61.9M → $63.7M · 2 fields edited · source: Meridian_II_Q3-2026_CAS.pdf"},
+  {t:"Nov 19, 2026 10:40 AM", who:USER, what:"Approved Q3 2026 statement for Cobalt Ridge Growth Equity III", det:"NAV $72.8M → $74.2M · 0 fields edited · source: CobaltRidge_III_Q3_2026.pdf"},
+  {t:"Nov 18, 2026 2:05 PM", who:USER, what:"Approved capital call #9 for Summit Lane Buyout VI", det:"$3.1M due 12/3/2026 · wire instructions matched file · source: SLB-VI_Call09.pdf"},
+  {t:"Nov 14, 2026 9:02 AM", who:"System", what:"Loaded custodian month-end holdings (Oct 2026)", det:"11 accounts · reconciled to prior month within $0.01"},
+];
+
+/* ---------- Sample documents (what the extraction "finds") ---------- */
+const SAMPLES = {
+  ridge:{
+    file:"Ridgeline_Capital_IV_Q3-2026_Capital_Account_Statement.pdf", kind:"pdf", pages:2, size:"412 KB", received:"Nov 24 · GP portal download",
+    docType:"Quarterly capital account statement", fund:"ridge", period:"Q3 2026 (7/1–9/30/2026)",
+    targets:["nav","cash","perf","report"],
+    fields:[
+      {k:"begin", label:"Beginning NAV (6/30/2026)", v:88612400, money:true, conf:99, loc:"p.1 · Capital account summary"},
+      {k:"contrib", label:"Contributions", v:4250000, money:true, conf:97, loc:"p.1 · Capital account summary"},
+      {k:"dist", label:"Distributions", v:3180000, money:true, conf:95, loc:"p.1 · Capital account summary"},
+      {k:"mfee", label:"Management fees", v:412500, money:true, conf:93, loc:"p.1 · Capital account summary"},
+      {k:"exp", label:"Partnership expenses", v:96300, money:true, conf:91, loc:"p.1 · Capital account summary"},
+      {k:"gain", label:"Net gain incl. unrealized", v:3321800, money:true, conf:90, loc:"p.1 · Capital account summary"},
+      {k:"end", label:"Ending NAV (9/30/2026)", v:92945400, money:true, conf:74, loc:"p.1 · Capital account summary (line crosses page fold)"},
+      {k:"commit", label:"Total commitment", v:100000000, money:true, conf:99, loc:"p.2 · Commitment summary"},
+      {k:"unfunded", label:"Unfunded commitment", v:21340000, money:true, conf:96, loc:"p.2 · Commitment summary"},
+      {k:"irr", label:"Net IRR since inception", v:14.8, pct:true, conf:93, loc:"p.2 · Performance"},
+      {k:"tvpi", label:"TVPI", v:1.46, mult:true, conf:94, loc:"p.2 · Performance"},
+    ],
+    checks(f){
+      const roll = f.begin + f.contrib - f.dist - f.mfee - f.exp + f.gain;
+      const diff = f.end - roll;
+      return {
+        begin:{ok:f.begin===88612400, msg: f.begin===88612400 ? "Matches the 6/30 NAV approved Aug 22 by M. Chen." : "Does not match the 6/30 NAV on file ($88,612,400)."},
+        contrib:{ok:f.contrib===4250000, msg: f.contrib===4250000 ? "Matches custodian wire out on 8/14/2026 ($4,250,000)." : "Custodian shows a $4,250,000 wire out on 8/14/2026."},
+        dist:{ok:f.dist===2980000, msg:"Custodian received $2,980,000 on 9/12/2026, $200,000 less than the statement. Check footnotes for withholding or netting."},
+        mfee:{ok:true, msg:"Equals 1.65% × $100.0M commitment ÷ 4, per LPA §8.1 on file."},
+        exp:{ok:true, msg:"Within the range of the last 4 quarters ($81k–$104k)."},
+        gain:{ok:true, msg:"Implies +3.7% quarterly gain. In line with peer buyout marks this quarter."},
+        end:{ok:Math.abs(diff)<1, msg: Math.abs(diff)<1 ? "Rolls forward: beginning + contributions − distributions − fees − expenses + gain = "+money(roll)+"." : "Roll-forward gives "+money(roll)+", which is "+money(Math.abs(diff))+(diff>0?" lower":" higher")+" than the extracted value. Possible misread."},
+        commit:{ok:true, msg:"Matches the commitment on file."},
+        unfunded:{ok:Math.abs((100000000-21340000) - (78660000))<1, msg:"Consistent with paid-in of $78.66M (prior unfunded $25.59M − $4.25M call)."},
+        irr:{ok:true, msg:"Up from 14.1% last quarter."},
+        tvpi:{ok:true, msg:"Recomputed from statement: (cum. distributions $22.35M + NAV) ÷ paid-in $78.66M = 1.46x."},
+      };
+    }
+  },
+  harbor:{
+    file:"HarborPoint_VII_Capital_Call_14.pdf", kind:"pdf", pages:1, size:"188 KB", received:"Nov 26 · emailed by GP, saved by M. Chen",
+    docType:"Capital call notice", fund:"harbor", period:"Call #14, due 12/10/2026",
+    targets:["cash","report"],
+    fields:[
+      {k:"amt", label:"Capital call amount", v:2400000, money:true, conf:98, loc:"p.1 · Call summary"},
+      {k:"due", label:"Due date", v:"12/10/2026", text:true, conf:99, loc:"p.1 · Call summary"},
+      {k:"inv", label:"For investments", v:2160000, money:true, conf:96, loc:"p.1 · Purpose of call"},
+      {k:"fee", label:"For management fees", v:240000, money:true, conf:96, loc:"p.1 · Purpose of call"},
+      {k:"unf", label:"Unfunded after this call", v:14700000, money:true, conf:95, loc:"p.1 · Commitment summary"},
+      {k:"wire", label:"Wire to account", v:"First Coastal Bank ••••4471", text:true, conf:97, loc:"p.1 · Wire instructions"},
+    ],
+    checks(f){
+      return {
+        amt:{ok:f.amt===f.inv+f.fee, msg: f.amt===f.inv+f.fee ? "Equals investments + fees. Within remaining unfunded ($17.1M)." : "Does not equal investments + fees ("+money(f.inv+f.fee)+")."},
+        due:{ok:true, msg:"10 business days after notice date, per LPA §4.2."},
+        inv:{ok:true, msg:"Portfolio companies named on the notice: 2 follow-ons."},
+        fee:{ok:true, msg:"Equals 1.6% × $60.0M ÷ 4, per LPA on file."},
+        unf:{ok:Math.abs(f.unf-(17100000-f.amt))<1, msg: Math.abs(f.unf-(17100000-f.amt))<1 ? "Prior unfunded $17.1M − this call = "+money(17100000-f.amt)+"." : "Expected "+money(17100000-f.amt)+" from prior unfunded."},
+        wire:{ok:false, msg:"Differs from instructions on file (Bank of Lowell ••••8820, verified Mar 2025). Confirm by phone with a known GP contact before funding."},
+      };
+    }
+  }
+};
+const TARGETS = {
+  nav:{label:"NAV and fund tracking", sub:"Updates the fund's NAV and as-of date"},
+  cash:{label:"Cash flows and unfunded", sub:"Calls, distributions, liquidity view"},
+  perf:{label:"Manager performance", sub:"IRR, TVPI and PME vs. benchmark"},
+  report:{label:"Quarterly IC report", sub:"Makes this data citable in the report"},
+};
+
+/* ---------- App state ---------- */
+const S = {queue:[], selected:null, activeField:null, sections:{perf:true,alloc:true,mgr:true,priv:true,comm:true,prov:true}, flashed:null, commentary:null, editing:false, uploaded:null};
+let docSeq = 1;
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function money(v){return "$"+Math.round(v).toLocaleString("en-US")}
+function mm(v,d=1){return "$"+v.toFixed(d)+"M"}
+function sgn(v,d=1){return (v>0?"+":"")+v.toFixed(d)}
+function fmtField(f){ if(f.money) return money(f.cur); if(f.pct) return f.cur.toFixed(1)+"%"; if(f.mult) return f.cur.toFixed(2)+"x"; return f.cur; }
+function parseField(f, s){ if(f.text) return s.trim(); const n = parseFloat(String(s).replace(/[$,%x\s]/g,"")); return isNaN(n)? f.cur : n; }
+function total(){return funds.reduce((a,f)=>a+f.nav,0)}
+function toast(msg){const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3400)}
+function nowStr(){return new Date(2026,10,28,15,0).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
+function pending(){return S.queue.filter(d=>d.status==="review")}
+function lagged(){return funds.filter(f=>f.asOf!==QEND)}
+
+/* ---------- Router ---------- */
+const VIEWS = {dashboard:vDashboard, add:vAdd, queue:vQueue, review:vReview, report:vReport, audit:vAudit};
+function route(){
+  let v = location.hash.replace("#","") || "dashboard";
+  if(!VIEWS[v]) v="dashboard";
+  if(v==="review" && !S.selected) v="queue";
+  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on", a.dataset.v===v || (v==="review"&&a.dataset.v==="queue")));
+  const n = pending().length; const b=$("#qbadge"); b.hidden=!n; b.textContent=n;
+  $("#view").innerHTML = VIEWS[v]();
+  if(VIEWS[v].after) VIEWS[v].after();
+  window.scrollTo(0,0);
+}
+function go(v){ if(location.hash==="#"+v) route(); else location.hash=v; }
+window.addEventListener("hashchange", route);
+
+/* ---------- Dashboard ---------- */
+function vDashboard(){
+  const T = total(), lag = lagged(), pend = pending();
+  const privs = funds.filter(f=>f.priv);
+  const unfunded = privs.reduce((a,f)=>a+f.priv.unfunded,0) + 96.0; // + other funds' unfunded
+  const ex = TOTAL_PERF.fund[0]-TOTAL_PERF.policy[0];
+  const lagNav = lag.reduce((a,f)=>a+f.nav,0);
+  return `
+  <div class="pagehead"><div><h1>Total fund · ${Q}</h1><p>As of ${QEND}. Private funds marked with their latest approved NAV date.</p></div>
+    <div class="row"><button class="btn" onclick="go('report')">Build IC report</button><button class="btn primary" onclick="go('add')">Add data</button></div></div>
+  ${pend.length?`<div class="notice warn"><span class="pill warn">${pend.length} waiting</span><div><b>${pend.length} document${pend.length>1?"s":""} extracted and waiting for your review.</b> Nothing posts to the dashboard until someone approves it. <a href="#queue">Open review</a></div></div>`:""}
+  <div class="grid g-kpi">
+    <div class="card kpi"><div class="lab">Market value</div><div class="val">$${(T/1000).toFixed(3)}B</div><div class="foot">${funds.length} line items · ${mm(T,1)}</div></div>
+    <div class="card kpi"><div class="lab">QTD return vs. policy</div><div class="val">${TOTAL_PERF.fund[0].toFixed(1)}%</div><div class="foot">Policy ${TOTAL_PERF.policy[0].toFixed(1)}% · <span class="${ex<0?"neg":"pos"}">${sgn(ex)} pts</span></div></div>
+    <div class="card kpi"><div class="lab">10-yr return vs. policy</div><div class="val">${TOTAL_PERF.fund[4].toFixed(1)}%</div><div class="foot">Policy ${TOTAL_PERF.policy[4].toFixed(1)}% · <span class="pos">${sgn(TOTAL_PERF.fund[4]-TOTAL_PERF.policy[4])} pts</span> · CPI+5% goal 8.1%</div></div>
+    <div class="card kpi"><div class="lab">Unfunded commitments</div><div class="val">${mm(unfunded,1)}</div><div class="foot">${(unfunded/T*100).toFixed(1)}% of fund · next call ${upcoming[0]?upcoming[0].due:"none"}</div></div>
+    <div class="card kpi"><div class="lab">NAV on lagged marks</div><div class="val">${(lagNav/T*100).toFixed(1)}%</div><div class="foot">${lag.length} line items still at ${PRIOR}</div></div>
+  </div>
+  <div class="grid g-2">
+    <div class="card"><h2>Growth of $100 vs. policy benchmark</h2><div class="sub">Fiscal years ending June 30, net of fees</div>${growthChart()}
+      <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Trailing, as of ${QEND}</th>${TOTAL_PERF.periods.map(p=>`<th class="n">${p}</th>`).join("")}</tr></thead><tbody>
+      <tr><td>Total fund</td>${TOTAL_PERF.fund.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr>
+      <tr><td>Policy benchmark</td>${TOTAL_PERF.policy.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr>
+      <tr><td>Excess</td>${TOTAL_PERF.fund.map((v,i)=>{const e=v-TOTAL_PERF.policy[i];return `<td class="n ${e<0?"neg":"pos"}">${sgn(e)}</td>`}).join("")}</tr></tbody></table></div>
+      <p class="small muted" style="margin:10px 0 0">Policy benchmark: 38% MSCI ACWI IMI, 25% private markets (MSCI ACWI + 3%, lagged one quarter), 15% HFRI FoF, 10% real assets composite, 10% Bloomberg US Agg, 2% T-bills.</p>
+    </div>
+    <div class="card"><h2>Allocation vs. policy</h2><div class="sub">Actual weight against target and permitted range</div>${allocBars()}
+      <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>Actual</span><span><i style="background:var(--fg);width:3px"></i>Target</span><span><i style="background:color-mix(in srgb,var(--policy) 35%,transparent);border:1px solid var(--policy)"></i>Policy range</span></div>
+      <h3 style="margin-top:20px">Upcoming capital calls</h3>
+      <div class="tablewrap"><table><thead><tr><th>Fund</th><th class="n">Amount</th><th class="n">Due</th><th>Status</th></tr></thead><tbody>
+      ${upcoming.map(u=>`<tr><td>${u.fund}</td><td class="n">${mm(u.amt,2)}</td><td class="n">${u.due}</td><td><span class="pill ok">${u.status}</span></td></tr>`).join("")}
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2>Fund tracking and manager performance</h2><span class="small muted">Public funds net of fees vs. benchmark · Private funds: since-inception IRR, TVPI and PME spread vs. MSCI ACWI</span></div>
+    <div class="tablewrap" style="margin-top:8px"><table>
+    <thead><tr><th>Fund</th><th class="n">NAV</th><th>NAV as of</th><th class="n">QTD</th><th class="n">Bench QTD</th><th class="n">1 yr</th><th class="n">Bench 1 yr</th><th class="n">3 yr excess</th><th class="n">IRR</th><th class="n">TVPI</th><th class="n">PME spread</th><th>Source</th></tr></thead>
+    <tbody>${CLASSES.map(c=>{
+      const rows = funds.filter(f=>f.cls===c.k); const sub=rows.reduce((a,f)=>a+f.nav,0);
+      return `<tr class="grp"><td>${c.name}</td><td class="n">${mm(sub)}</td><td colspan="10">${(sub/T*100).toFixed(1)}% · target ${c.tgt}%</td></tr>`+
+      rows.map(f=>{
+        const lagb = f.asOf===QEND?`<span class="mono small">${f.asOf}</span>`:`<span class="pill warn lag"><span class="dot"></span>${f.asOf}</span>`;
+        const pr = pending().find(d=>d.fund===f.id && d.targets.includes("nav"));
+        const r=f.r, p=f.priv;
+        const cell=(v,b)=>`<td class="n">${v==null?"<span class='muted'>–</span>":v.toFixed(1)+"%"}</td>`;
+        return `<tr id="row-${f.id}" class="${S.flashed===f.id?"flash":""}"><td>${f.name}${p?` <span class="muted small">· ${p.vint}</span>`:""}${pr?` <a href="#review" onclick="S.selected='${pr.id}'" class="pill warn" style="text-decoration:none">Q3 in review</a>`:""}${S.flashed===f.id?` <span class="pill ok">Updated just now</span>`:""}</td>
+        <td class="n">${mm(f.nav)}</td><td>${lagb}</td>
+        ${r?cell(r[0])+cell(r[1])+cell(r[2])+cell(r[3])+`<td class="n ${r[4]-r[5]<0?"neg":"pos"}">${sgn(r[4]-r[5])}</td>`:`<td class="n muted">–</td><td class="n muted">–</td><td class="n muted">–</td><td class="n muted">–</td><td class="n muted">–</td>`}
+        <td class="n">${p?p.irr.toFixed(1)+"%":"<span class='muted'>–</span>"}</td><td class="n">${p?p.tvpi.toFixed(2)+"x":"<span class='muted'>–</span>"}</td>
+        <td class="n ${p?(p.pme<0?"neg":"pos"):""}">${p?sgn(p.pme):"<span class='muted'>–</span>"}</td>
+        <td class="small muted">${f.src}</td></tr>`}).join("")
+    }).join("")}</tbody></table></div>
+  </div>`;
+}
+vDashboard.after = ()=>{ if(S.flashed){ const r=document.getElementById("row-"+S.flashed); if(r) r.scrollIntoView({block:"center"}); setTimeout(()=>{S.flashed=null},2500);} };
+
+function growthChart(){
+  const W=560,H=210,pl=38,pr=82,pt=12,pb=26;
+  const g=(arr)=>{let v=100;const o=[100];arr.forEach(r=>{v*=1+r/100;o.push(v)});return o};
+  const a=g(FY.fund), b=g(FY.policy), n=a.length;
+  const max=Math.ceil(Math.max(...a,...b)/50)*50, min=50;
+  const x=i=>pl+i*(W-pl-pr)/(n-1), y=v=>pt+(H-pt-pb)*(1-(v-min)/(max-min));
+  const path=arr=>arr.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
+  const ticks=[]; for(let t=min;t<=max;t+=50) ticks.push(t);
+  const labels=["FY16",...FY.years];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px" role="img" aria-label="Growth of 100 dollars: total fund ${a[n-1].toFixed(0)}, policy ${b[n-1].toFixed(0)}">
+    ${ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`).join("")}
+    ${labels.map((l,i)=>i%3===0||i===n-1?`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${l}</text>`:"").join("")}
+    <path d="${path(a)} L${x(n-1)},${y(min)} L${x(0)},${y(min)} Z" fill="var(--accent)" fill-opacity=".09"/>
+    <path d="${path(b)}" fill="none" stroke="var(--policy)" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="${path(a)}" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+    <circle cx="${x(n-1)}" cy="${y(a[n-1])}" r="4" fill="var(--accent)"/><circle cx="${x(n-1)}" cy="${y(b[n-1])}" r="3.5" fill="var(--policy)"/>
+    <text x="${x(n-1)+8}" y="${y(a[n-1])-2}" style="fill:var(--accent);font-weight:600">Fund ${a[n-1].toFixed(0)}</text>
+    <text x="${x(n-1)+8}" y="${y(b[n-1])+12}" style="fill:var(--policy);font-weight:600">Policy ${b[n-1].toFixed(0)}</text>
+  </svg>`;
+}
+function allocBars(){
+  const T=total(), scale=50;
+  return `<div class="alloc">${CLASSES.map(c=>{
+    const w=funds.filter(f=>f.cls===c.k).reduce((a,f)=>a+f.nav,0)/T*100;
+    const out=w<c.lo||w>c.hi; const d=w-c.tgt;
+    return `<div class="ar"><span>${c.name}</span><div class="track" title="Range ${c.lo}–${c.hi}%">
+      <div class="range" style="left:${c.lo/scale*100}%;width:${(c.hi-c.lo)/scale*100}%"></div>
+      <div class="bar" style="width:${w/scale*100}%"></div><div class="tgt" style="left:calc(${c.tgt/scale*100}% - 1px)"></div></div>
+      <span class="num small" style="text-align:right">${w.toFixed(1)}% <span class="${Math.abs(d)<1?"muted":(d<0?"neg":"pos")}">${sgn(d)}</span>${out?' <span class="pill crit">out</span>':""}</span></div>`}).join("")}
+    <div class="ar small muted"><span></span><div style="display:flex;justify-content:space-between"><span>0%</span><span>25%</span><span>50%</span></div><span></span></div></div>`;
+}
+
+/* ---------- Add data ---------- */
+let addStep = 1, addPick = null, addDraft = null;
+function vAdd(){
+  const steps=["Choose a file","Confirm fund and destination","Extract"];
+  const head = `<div class="pagehead"><div><h1>Add data</h1><p>Pick what to bring in, say where it goes, then review the extraction before anything posts.</p></div>
+    <div class="steps">${steps.map((s,i)=>`<span class="${addStep===i+1?"on":""}">${i+1}. ${s}</span>`).join("")}</div></div>`;
+  if(addStep===1){
+    const received = Object.entries(SAMPLES).filter(([k])=>!S.queue.some(d=>d.sample===k));
+    return head+`
+    <div class="drop" id="drop"><b style="color:var(--fg)">Drop a manager statement, capital notice or custodian file</b><br>PDF, XLSX or CSV<br><br>
+      <label class="btn" for="fileIn">Browse files</label><input type="file" id="fileIn" hidden accept=".pdf,.csv,.xlsx,.xls"></div>
+    <div class="card"><h2>Received, not yet added</h2><div class="sub">Files saved from GP portals and email. They stay here until someone chooses to add them.</div>
+    ${received.length?`<div class="files">${received.map(([k,s])=>`<button class="file ${addPick===k?"sel":""}" onclick="pickSample('${k}')"><div class="ic">PDF</div><div><b>${esc(s.file)}</b><span>${s.received} · ${s.size} · ${s.pages} page${s.pages>1?"s":""}</span></div></button>`).join("")}</div>`:`<div class="empty">Nothing waiting. Drop a file above.</div>`}
+    </div>`;
+  }
+  if(addStep===2){
+    const s=SAMPLES[addDraft.sample];
+    return head+`<div class="card"><div class="row" style="justify-content:space-between"><div><h2>${esc(addDraft.file)}</h2><div class="sub" style="margin:2px 0 0">The AI read the first page and suggests the settings below. Change anything that is wrong.</div></div><span class="pill info">Suggested by AI</span></div>
+      ${S.uploaded&&addDraft.sample==="ridge"&&addDraft.file!==s.file?`<div class="notice info" style="margin-top:12px">Prototype note: your file is shown by name only. The sample Ridgeline statement stands in for its contents.</div>`:""}
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:14px">
+        <div class="field"><label for="dtype">Document type</label><select id="dtype">${["Quarterly capital account statement","Capital call notice","Distribution notice","Custodian holdings file","Hedge fund monthly estimate"].map(t=>`<option ${t===s.docType?"selected":""}>${t}</option>`).join("")}</select></div>
+        <div class="field"><label for="dfund">Fund</label><select id="dfund">${funds.filter(f=>!f.agg).map(f=>`<option value="${f.id}" ${f.id===s.fund?"selected":""}>${f.name}</option>`).join("")}</select></div>
+        <div class="field"><label for="dper">Period</label><input type="text" id="dper" value="${esc(s.period)}"></div>
+      </div>
+      <div class="fl" style="margin:18px 0 8px">Which analytics should this update once approved?</div>
+      <div class="checks">${Object.entries(TARGETS).map(([k,t])=>`<label class="chk"><input type="checkbox" value="${k}" class="tgt" ${s.targets.includes(k)?"checked":""}><span>${t.label}<small>${t.sub}</small></span></label>`).join("")}</div>
+      <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" onclick="addStep=1;route()">Back</button><button class="btn primary" onclick="runExtract()">Extract data</button></div>
+    </div>`;
+  }
+  return head+`<div class="card"><h2>Extracting ${esc(addDraft.file)}</h2><div class="sub">Usually under a minute for a statement this size.</div><div class="proc" id="proc">
+    ${["Reading "+SAMPLES[addDraft.sample].pages+" page(s) and locating tables","Extracting "+SAMPLES[addDraft.sample].fields.length+" values with source locations","Checking against custodian cash activity","Checking against prior approved quarter and LPA terms","Ordering flagged values first for review"].map(t=>`<div>${t}</div>`).join("")}</div></div>`;
+}
+vAdd.after = ()=>{
+  const d=$("#drop"); if(!d) return;
+  const handle = file=>{ if(!file) return; S.uploaded=file.name; const k=/call|notice/i.test(file.name)?"harbor":"ridge"; startDraft(k,file.name); };
+  d.addEventListener("dragover",e=>{e.preventDefault();d.classList.add("over")});
+  d.addEventListener("dragleave",()=>d.classList.remove("over"));
+  d.addEventListener("drop",e=>{e.preventDefault();d.classList.remove("over");handle(e.dataTransfer.files[0])});
+  $("#fileIn").addEventListener("change",e=>handle(e.target.files[0]));
+};
+function pickSample(k){ addPick=k; startDraft(k, SAMPLES[k].file); }
+function startDraft(k,file){ addDraft={sample:k,file}; addStep=2; route(); }
+function runExtract(){
+  const s=SAMPLES[addDraft.sample];
+  const targets=[...document.querySelectorAll(".tgt:checked")].map(i=>i.value);
+  const fundId=$("#dfund").value;
+  addStep=3; route();
+  const rows=[...document.querySelectorAll("#proc div")]; let i=0;
+  const tick=()=>{ if(i>0) rows[i-1].className="done"; if(i<rows.length){rows[i].className="run"; i++; setTimeout(tick,520);} else {
+    const doc={id:"d"+(docSeq++), sample:addDraft.sample, file:addDraft.file, fund:fundId, targets, docType:$("#dtype")?.value||s.docType, status:"review", added:nowStr(),
+      fields:s.fields.map(f=>({...f, cur:f.v, orig:f.v, resolved:false, note:""}))};
+    S.queue.push(doc); S.selected=doc.id; S.activeField=null; addStep=1; addPick=null; addDraft=null; go("review"); } };
+  tick();
+}
+
+/* ---------- Review queue ---------- */
+function vQueue(){
+  const items=S.queue.slice().reverse();
+  return `<div class="pagehead"><div><h1>Review</h1><p>Extracted documents wait here until a person approves them. Approved data is the only data the dashboard and IC report use.</p></div><button class="btn primary" onclick="go('add')">Add data</button></div>
+  <div class="card">${items.length?`<div class="tablewrap"><table><thead><tr><th>Document</th><th>Fund</th><th>Updates</th><th class="n">Values</th><th>Status</th><th></th></tr></thead><tbody>
+  ${items.map(d=>{const c=docChecks(d); const fl=d.fields.filter(f=>!c[f.k].ok&&!f.resolved).length; const fund=funds.find(f=>f.id===d.fund);
+    return `<tr><td><b>${esc(d.file)}</b><div class="small muted">${d.docType} · added ${d.added}</div></td><td>${fund.name}</td><td class="small">${d.targets.map(t=>TARGETS[t].label).join(", ")}</td><td class="n">${d.fields.length}</td>
+    <td>${d.status==="approved"?`<span class="pill ok">Approved</span>`:d.status==="rejected"?`<span class="pill mute">Sent back</span>`:fl?`<span class="pill warn">${fl} to resolve</span>`:`<span class="pill info">Ready to approve</span>`}</td>
+    <td class="n">${d.status==="review"?`<button class="btn sm primary" onclick="openDoc('${d.id}')">Review</button>`:`<button class="btn sm" onclick="openDoc('${d.id}')">View</button>`}</td></tr>`}).join("")}
+  </tbody></table></div>`:`<div class="empty"><b style="color:var(--fg)">No documents in review.</b><br>Choose a file under Add data to start.<br><br><button class="btn primary" onclick="go('add')">Add data</button></div>`}</div>`;
+}
+function openDoc(id){S.selected=id;S.activeField=null;go("review")}
+function docChecks(d){ const vals={}; d.fields.forEach(f=>vals[f.k]=f.cur); return SAMPLES[d.sample].checks(vals); }
+
+/* ---------- Review screen ---------- */
+function vReview(){
+  const d=S.queue.find(x=>x.id===S.selected); const s=SAMPLES[d.sample]; const fund=funds.find(f=>f.id===d.fund);
+  const c=docChecks(d); const ro=d.status!=="review";
+  const flagged=d.fields.filter(f=>!c[f.k].ok||f.flagged); flagged.forEach(f=>f.flagged=true);
+  const open=d.fields.filter(f=>f.flagged&&!c[f.k].ok&&!f.resolved);
+  const passed=d.fields.filter(f=>!f.flagged);
+  const edited=d.fields.filter(f=>f.cur!==f.orig);
+  const fx=f=>{const ck=c[f.k]; const res=f.flagged&&(ck.ok||f.resolved);
+    const confCls=f.conf>=90?"ok":f.conf>=80?"warn":"crit";
+    return `<div class="fx ${f.flagged?"flag":""} ${res?"res":""} ${S.activeField===f.k?"active":""}" data-k="${f.k}" onclick="focusField('${f.k}')">
+      <div class="lb">${f.label}</div>
+      <input type="text" id="in-${d.id}-${f.k}" value="${esc(fmtField(f))}" ${ro?"disabled":""} onclick="event.stopPropagation();focusField('${f.k}',true)" onchange="editField('${f.k}',this.value)" aria-label="${esc(f.label)}">
+      <div class="meta"><span class="pill ${confCls}"><span class="conf">${f.conf}%</span> confidence</span><span>${f.loc}</span>${f.cur!==f.orig?`<span class="pill info">Edited · AI read ${esc(f.money?money(f.orig):f.orig)}</span>`:""}</div>
+      <div class="msg ${ck.ok?"":"neg"}">${ck.ok?"✓ ":"⚠ "}${ck.msg}</div>
+      ${f.flagged&&!ck.ok&&!ro?`<div class="act" onclick="event.stopPropagation()">${f.resolved?`<div class="small"><span class="pill ok">Accepted with note</span> ${esc(f.note)} <button class="btn ghost sm" onclick="unresolve('${f.k}')">Undo</button></div>`:
+        `<div class="field"><label for="note-${f.k}">Fix the value above, or accept it with a reason</label><input type="text" id="note-${f.k}" placeholder="${f.k==="wire"?"e.g. Confirmed by phone with GP CFO on 11/28":"e.g. Statement footnote 3: gross of $200k withholding tax"}"></div>
+        <div class="row"><button class="btn sm" onclick="resolveField('${f.k}')">Accept as extracted</button></div>`}</div>`:""}
+      ${f.flagged&&ck.ok&&f.cur!==f.orig?`<div class="msg pos small">Resolved by your edit.</div>`:""}
+    </div>`};
+  const preview = d.sample==="ridge"
+    ? [["NAV", mm(fund.nav), mm(d.fields.find(f=>f.k==="end").cur/1e6)],["NAV as of", fund.asOf, QEND],["Unfunded", mm(fund.priv.unfunded,2), mm(d.fields.find(f=>f.k==="unfunded").cur/1e6,2)],["IRR / TVPI", fund.priv.irr.toFixed(1)+"% / "+fund.priv.tvpi.toFixed(2)+"x", d.fields.find(f=>f.k==="irr").cur.toFixed(1)+"% / "+d.fields.find(f=>f.k==="tvpi").cur.toFixed(2)+"x"]]
+    : [["Upcoming calls","—", mm(d.fields.find(f=>f.k==="amt").cur/1e6,2)+" due "+d.fields.find(f=>f.k==="due").cur],["Unfunded", mm(fund.priv.unfunded,2), mm(d.fields.find(f=>f.k==="unf").cur/1e6,2)]];
+  return `<div class="pagehead"><div><a href="#queue" class="small">← Review</a><h1 style="margin-top:4px">${fund.name}</h1><p>${d.docType} · ${s.period} · updates: ${d.targets.map(t=>TARGETS[t].label).join(", ")}</p></div>
+    <div class="row">${ro?`<span class="pill ${d.status==="approved"?"ok":"mute"}">${d.status==="approved"?"Approved by "+USER.split(",")[0]:"Sent back"}</span>`:`<span class="pill ${open.length?"warn":"ok"}">${open.length?open.length+" flagged value"+(open.length>1?"s":"")+" to resolve":"All checks resolved"}</span>`}</div></div>
+  <div class="split">
+    <div class="srcpane" id="srcpane"><div class="srcbar"><span>Source · ${esc(d.file)}</span><span>Click a value on either side to match them up</span></div>${sourceDoc(d)}</div>
+    <div class="fields">
+      ${flagged.length?`<div class="fgroup"><span class="pill warn">${flagged.length}</span>Needs your attention</div>${flagged.map(fx).join("")}`:""}
+      <div class="fgroup"><span class="pill ok">${passed.length}</span>Passed automatic checks</div>${passed.map(fx).join("")}
+      ${ro?"":`<div class="approvebar"><div class="diff"><div class="fl" style="margin-bottom:4px">On approval, posts to the dashboard</div>${preview.map(p=>`${p[0]}: ${p[1]} → <b>${p[2]}</b>`).join(" &nbsp;·&nbsp; ")}<br>${edited.length} edited · logged to audit trail as ${USER.split(",")[0]}</div>
+        <div class="row"><button class="btn" onclick="rejectDoc()">Send back</button><button class="btn primary" ${open.length?"disabled":""} onclick="approveDoc()" title="${open.length?"Resolve flagged values first":""}">Approve and post</button></div></div>`}
+    </div>
+  </div>`;
+}
+vReview.after = ()=>{
+  document.querySelectorAll("[data-src]").forEach(el=>el.addEventListener("click",()=>focusField(el.dataset.src)));
+  if(S.activeField) highlight(S.activeField,false);
+};
+function srcVal(k,txt){return `<span data-src="${k}">${txt}</span>`}
+function sourceDoc(d){
+  if(d.sample==="ridge") return `
+  <div class="paper"><div class="hd"><div><h4>Ridgeline Capital Partners IV, L.P.</h4>Partner Capital Account Statement<br>Limited Partner: Trustees of Wrenfield College</div><div style="text-align:right">Period ended<br><b>${srcVal("period","September 30, 2026")}</b><br>Issued November 14, 2026</div></div>
+    <b>Capital Account Summary</b> (USD)
+    <table style="margin-top:6px"><tbody>
+      <tr><td>Beginning capital balance, June 30, 2026</td><td class="n">${srcVal("begin","88,612,400")}</td></tr>
+      <tr><td>Capital contributions</td><td class="n">${srcVal("contrib","4,250,000")}</td></tr>
+      <tr><td>Distributions <sup>(3)</sup></td><td class="n">${srcVal("dist","(3,180,000)")}</td></tr>
+      <tr><td>Management fees <sup>(1)</sup></td><td class="n">${srcVal("mfee","(412,500)")}</td></tr>
+      <tr><td>Partnership expenses</td><td class="n">${srcVal("exp","(96,300)")}</td></tr>
+      <tr><td>Net realized and unrealized gain</td><td class="n">${srcVal("gain","3,321,800")}</td></tr>
+      <tr><td style="border-bottom:0;padding-top:14px" colspan="2"><div style="border-top:1px dashed #999;font-size:9.5px;color:#888;text-align:center;padding-top:2px">— scanned page fold —</div></td></tr>
+      <tr><td><b>Ending capital balance, September 30, 2026</b></td><td class="n"><b>${srcVal("end","92,495,400")}</b></td></tr>
+    </tbody></table>
+    <div class="fn">(1) Management fee at 1.65% per annum on commitments, after 10 bps fee offset.<br>(2) Values are unaudited and subject to year-end audit adjustment.<br>(3) Distribution is shown gross of $200,000 of state withholding tax remitted on behalf of the Limited Partner.</div>
+    <div class="pg">Page 1 of 2</div></div>
+  <div class="paper"><b>Commitment Summary</b>
+    <table style="margin-top:6px"><tbody>
+      <tr><td>Total commitment</td><td class="n">${srcVal("commit","100,000,000")}</td></tr>
+      <tr><td>Cumulative contributions</td><td class="n">78,660,000</td></tr>
+      <tr><td>Unfunded commitment</td><td class="n">${srcVal("unfunded","21,340,000")}</td></tr>
+      <tr><td>Cumulative distributions</td><td class="n">22,350,000</td></tr></tbody></table>
+    <b style="display:block;margin-top:14px">Performance since inception (net to LP)</b>
+    <table style="margin-top:6px"><tbody><tr><td>Net IRR</td><td class="n">${srcVal("irr","14.8%")}</td></tr><tr><td>TVPI</td><td class="n">${srcVal("tvpi","1.46x")}</td></tr><tr><td>DPI</td><td class="n">0.28x</td></tr></tbody></table>
+    <div class="pg">Page 2 of 2</div></div>`;
+  return `<div class="paper"><div class="hd"><div><h4>Harbor Point Ventures VII, L.P.</h4>Notice of Capital Call No. 14<br>To: Trustees of Wrenfield College</div><div style="text-align:right">Notice date<br><b>November 25, 2026</b></div></div>
+    <p>Pursuant to Section 4.2 of the Limited Partnership Agreement, the General Partner hereby calls capital from the Limited Partners as follows.</p>
+    <b>Call Summary</b>
+    <table style="margin-top:6px"><tbody><tr><td>Amount due from your account</td><td class="n"><b>${srcVal("amt","$2,400,000")}</b></td></tr><tr><td>Due date</td><td class="n">${srcVal("due","December 10, 2026")}</td></tr></tbody></table>
+    <b style="display:block;margin-top:12px">Purpose of Call</b>
+    <table style="margin-top:6px"><tbody><tr><td>Investments (Ferrous Labs Series C follow-on; Quillon Health Series B-2)</td><td class="n">${srcVal("inv","2,160,000")}</td></tr><tr><td>Management fees, Q1 2027</td><td class="n">${srcVal("fee","240,000")}</td></tr></tbody></table>
+    <b style="display:block;margin-top:12px">Commitment Summary</b>
+    <table style="margin-top:6px"><tbody><tr><td>Commitment</td><td class="n">60,000,000</td></tr><tr><td>Unfunded after this call</td><td class="n">${srcVal("unf","14,700,000")}</td></tr></tbody></table>
+    <b style="display:block;margin-top:12px">Wire Instructions</b>
+    <div style="margin-top:4px">${srcVal("wire","Bank: First Coastal Bank · ABA 0110•••• · Account ••••4471<br>Ref: HPV VII Call 14 / Wrenfield")}</div>
+    <div class="fn">Please note our banking details have changed effective this notice.</div>
+    <div class="pg">Page 1 of 1</div></div>`;
+}
+function highlight(k,scroll=true){
+  document.querySelectorAll("[data-src].hl").forEach(e=>e.classList.remove("hl"));
+  const el=document.querySelector(`[data-src="${k}"]`); if(el){el.classList.add("hl"); if(scroll){const p=$("#srcpane"); const top=el.getBoundingClientRect().top-p.getBoundingClientRect().top+p.scrollTop-120; p.scrollTo({top,behavior:"smooth"});}}
+}
+function focusField(k,keep){
+  S.activeField=k; document.querySelectorAll(".fx").forEach(e=>e.classList.toggle("active",e.dataset.k===k));
+  highlight(k); if(!keep){const fx=document.querySelector(`.fx[data-k="${k}"]`); if(fx && window.innerWidth>980){const r=fx.getBoundingClientRect(); if(r.top<80||r.bottom>innerHeight-90) fx.scrollIntoView({block:"center",behavior:"smooth"});}}
+}
+function curDoc(){return S.queue.find(x=>x.id===S.selected)}
+function editField(k,val){const d=curDoc(); const f=d.fields.find(x=>x.k===k); f.cur=parseField(f,val); f.resolved=false; S.activeField=k; route(); toast(docChecks(d)[k].ok?"Value updated. Check now passes.":"Value updated.")}
+function resolveField(k){const d=curDoc(); const f=d.fields.find(x=>x.k===k); const n=$("#note-"+k).value.trim(); if(!n){toast("Add a short reason before accepting a flagged value."); $("#note-"+k).focus(); return;} f.resolved=true; f.note=n; route();}
+function unresolve(k){const f=curDoc().fields.find(x=>x.k===k); f.resolved=false; f.note=""; route();}
+function rejectDoc(){const d=curDoc(); d.status="rejected"; audit.unshift({t:nowStr(),who:USER,what:"Sent back "+d.file,det:"Not posted. Kept in review history."}); toast("Sent back. Nothing was posted."); go("queue");}
+function approveDoc(){
+  const d=curDoc(); const fund=funds.find(f=>f.id===d.fund); const v={}; d.fields.forEach(f=>v[f.k]=f.cur);
+  const edits=d.fields.filter(f=>f.cur!==f.orig), notes=d.fields.filter(f=>f.resolved);
+  let det="";
+  if(d.sample==="ridge"){
+    const old=fund.nav;
+    if(d.targets.includes("nav")){fund.nav=v.end/1e6; fund.asOf=QEND; fund.src="GP statement Q3";}
+    if(d.targets.includes("cash")) fund.priv.unfunded=v.unfunded/1e6;
+    if(d.targets.includes("perf")){fund.priv.irr=v.irr; fund.priv.tvpi=v.tvpi; fund.priv.pme=2.7;}
+    det=`NAV ${mm(old)} → ${mm(fund.nav)} · as of ${QEND}`;
+  } else {
+    if(d.targets.includes("cash")){fund.priv.unfunded=v.unf/1e6; upcoming.push({fund:fund.name,amt:v.amt/1e6,due:v.due,status:"Approved "+nowStr().split(",")[0]});}
+    det=`Call ${money(v.amt)} due ${v.due} added to cash flows`;
+  }
+  det+=` · ${edits.length} field${edits.length===1?"":"s"} edited${edits.length?" ("+edits.map(f=>f.label+": "+(f.money?money(f.orig):f.orig)+" → "+fmtField(f)).join("; ")+")":""}`;
+  if(notes.length) det+=` · accepted with note: ${notes.map(f=>f.label+" (“"+f.note+"”)").join("; ")}`;
+  det+=` · source: ${d.file} · updates: ${d.targets.map(t=>TARGETS[t].label).join(", ")}`;
+  d.status="approved"; d.approvedAt=nowStr();
+  audit.unshift({t:nowStr(),who:USER,what:`Approved ${d.docType.toLowerCase()} for ${fund.name}`,det});
+  S.flashed=fund.id; S.commentary=null; toast("Approved and posted. Logged to the audit trail."); go("dashboard");
+}
+
+/* ---------- IC report ---------- */
+const SECTIONS={perf:"Total fund vs. policy benchmark",alloc:"Asset allocation vs. policy",mgr:"Manager performance",priv:"Private markets and cash flows",comm:"Investment commentary",prov:"Data sources and approvals"};
+function draftCommentary(){
+  const lag=lagged(), T=total(); const ridge=funds.find(f=>f.id==="ridge");
+  const lagPct=(lag.reduce((a,f)=>a+f.nav,0)/T*100).toFixed(1);
+  const ge=funds.filter(f=>f.cls==="ge").reduce((a,f)=>a+f.nav,0)/T*100;
+  return `<p>The endowment returned <b>4.1%</b> for the quarter, trailing the policy benchmark’s 4.5% by 0.4 points.<span class="cite" title="Total fund performance, ${QEND}">[perf]</span> Most of the gap came from public equity managers: Alderbrook trailed MSCI ACWI by 0.3 points and Kestrel trailed MSCI EM by 0.5 points.<span class="cite" title="Custodian feed, ${QEND}">[custodian]</span></p>
+  <p>Over ten years the fund returned 9.0% a year against 8.7% for the policy benchmark, ahead of the CPI + 5% objective.<span class="cite" title="Total fund performance">[perf]</span></p>
+  <p>Global equity sits at ${ge.toFixed(1)}%, below its 38% target but inside the 30–45% range. All asset classes are within policy ranges.<span class="cite" title="Allocation computed from approved NAVs">[alloc]</span></p>
+  <p>${ridge.asOf===QEND?`Ridgeline Capital Partners IV reported a September NAV of ${mm(ridge.nav)} and a since-inception net IRR of ${ridge.priv.irr.toFixed(1)}%.<span class="cite" title="Ridgeline Q3 statement, approved ${nowStr().split(",")[0]}">[Ridgeline Q3]</span> `:`Ridgeline Capital Partners IV’s Q3 statement has not been approved yet, so the fund is carried at its June NAV.<span class="cite" title="Ridgeline Q2 statement">[Ridgeline Q2]</span> `}${lagPct}% of the portfolio is still valued at June 30 marks, adjusted for Q3 cash flows, as is typical for private funds at this point in the cycle.</p>
+  <p>Unfunded commitments total ${mm(funds.filter(f=>f.priv).reduce((a,f)=>a+f.priv.unfunded,0)+96,1)}. Known calls through year-end are ${mm(upcoming.reduce((a,u)=>a+u.amt,0),1)}, covered by cash of ${mm(funds.find(f=>f.id==="cash").nav,1)}.<span class="cite" title="Approved capital call notices">[calls]</span></p>`;
+}
+function vReport(){
+  const T=total(), lag=lagged(), pend=pending(); const approvedQ3=funds.filter(f=>!f.agg&&(f.priv)&&f.asOf===QEND).length, privTotal=funds.filter(f=>f.priv).length;
+  if(!S.commentary) S.commentary=draftCommentary();
+  const on=S.sections;
+  return `<div class="pagehead"><div><h1>Quarterly investment committee report</h1><p>${Q} · built only from approved data · draft</p></div>
+    <div class="row"><button class="btn" onclick="toast('Prototype: would download Wrenfield_IC_${Q.replace(' ','_')}.pptx')">Export PowerPoint</button><button class="btn primary" onclick="toast('Prototype: would download Wrenfield_IC_${Q.replace(' ','_')}.pdf')">Export PDF</button></div></div>
+  <div class="rep">
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div><h2>Data readiness</h2>
+      <div class="small" style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+        <span><span class="pill ok">✓</span> Public funds and custodian through ${QEND}</span>
+        <span><span class="pill ${approvedQ3===privTotal?"ok":"warn"}">${approvedQ3}/${privTotal}</span> Named private funds with approved Q3 NAV</span>
+        <span><span class="pill ${pend.length?"warn":"ok"}">${pend.length}</span> Documents waiting in review ${pend.length?`(<a href="#queue">open</a>)`:""}</span>
+        <span><span class="pill mute">${lag.length}</span> Lines footnoted as lagged</span>
+      </div></div>
+      <div><h2>Sections</h2><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${Object.entries(SECTIONS).map(([k,l])=>`<label class="row small" style="gap:8px"><input type="checkbox" ${on[k]?"checked":""} onchange="S.sections['${k}']=this.checked;route()" style="accent-color:var(--accent)">${l}</label>`).join("")}</div></div>
+      <div class="notice info small">Pending documents are left out. Approve them in Review and the report updates.</div>
+    </div>
+    <div class="repdoc">
+      <div><div class="eyebrow">Wrenfield College Endowment</div><h1 style="font-size:1.6rem;margin-top:4px">Investment Committee Report, ${Q}</h1><p class="muted" style="margin:6px 0 0">Market value $${(T/1000).toFixed(3)}B as of ${QEND} · Prepared by the Investment Office · Draft for the December 9 meeting</p></div>
+      ${on.comm?`<section><div class="row" style="justify-content:space-between"><div><div class="eyebrow">Summary</div><h2>Investment commentary</h2></div><div class="row"><button class="btn sm" onclick="S.commentary=null;route();toast('Commentary redrafted from approved data.')">Redraft</button><button class="btn sm" onclick="toggleEdit()">${S.editing?"Done editing":"Edit"}</button></div></div>
+        <div class="commentary" id="comm" contenteditable="${S.editing}">${S.commentary}</div><div class="small muted">AI draft. Each tag links the sentence to an approved data point. Hover to see the source.</div></section>`:""}
+      ${on.perf?`<section><div class="eyebrow">Performance</div><h2>Total fund vs. policy benchmark</h2><div class="tablewrap"><table><thead><tr><th>Net of fees</th>${TOTAL_PERF.periods.map(p=>`<th class="n">${p}</th>`).join("")}</tr></thead><tbody>
+        <tr><td>Total fund</td>${TOTAL_PERF.fund.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr><tr><td>Policy benchmark</td>${TOTAL_PERF.policy.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr>
+        <tr><td>Excess</td>${TOTAL_PERF.fund.map((v,i)=>{const e=v-TOTAL_PERF.policy[i];return `<td class="n ${e<0?"neg":"pos"}">${sgn(e)}</td>`}).join("")}</tr></tbody></table></div>${growthChart()}</section>`:""}
+      ${on.alloc?`<section><div class="eyebrow">Policy compliance</div><h2>Asset allocation vs. policy</h2>${allocBars()}</section>`:""}
+      ${on.mgr?`<section><div class="eyebrow">Managers</div><h2>Public and hedge fund managers vs. benchmark</h2><div class="tablewrap"><table><thead><tr><th>Manager</th><th>Benchmark</th><th class="n">QTD</th><th class="n">Excess</th><th class="n">1 yr</th><th class="n">Excess</th><th class="n">3 yr excess</th></tr></thead><tbody>
+        ${funds.filter(f=>f.r&&f.cls!=="ca").map(f=>`<tr><td>${f.name}</td><td class="small muted">${f.bm}</td><td class="n">${f.r[0].toFixed(1)}%</td><td class="n ${f.r[0]-f.r[1]<0?"neg":"pos"}">${sgn(f.r[0]-f.r[1])}</td><td class="n">${f.r[2].toFixed(1)}%</td><td class="n ${f.r[2]-f.r[3]<0?"neg":"pos"}">${sgn(f.r[2]-f.r[3])}</td><td class="n ${f.r[4]-f.r[5]<0?"neg":"pos"}">${sgn(f.r[4]-f.r[5])}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+      ${on.priv?`<section><div class="eyebrow">Private markets</div><h2>Private funds and cash flows</h2><div class="tablewrap"><table><thead><tr><th>Fund</th><th class="n">Vintage</th><th class="n">Commitment</th><th class="n">Unfunded</th><th class="n">NAV</th><th>As of</th><th class="n">Net IRR</th><th class="n">TVPI</th><th class="n">PME spread</th></tr></thead><tbody>
+        ${funds.filter(f=>f.priv).map(f=>`<tr><td>${f.name}</td><td class="n">${f.priv.vint}</td><td class="n">${mm(f.priv.commit,0)}</td><td class="n">${mm(f.priv.unfunded,1)}</td><td class="n">${mm(f.nav)}</td><td>${f.asOf===QEND?`<span class="mono small">${f.asOf}</span>`:`<span class="pill warn lag">${f.asOf}*</span>`}</td><td class="n">${f.priv.irr.toFixed(1)}%</td><td class="n">${f.priv.tvpi.toFixed(2)}x</td><td class="n ${f.priv.pme<0?"neg":"pos"}">${sgn(f.priv.pme)}</td></tr>`).join("")}</tbody></table></div>
+        <p class="small muted" style="margin:0">* Latest available GP valuation, adjusted for cash flows through ${QEND}. PME spread vs. MSCI ACWI, since inception.</p>
+        <h3>Known capital calls</h3><div class="tablewrap"><table><tbody>${upcoming.map(u=>`<tr><td>${u.fund}</td><td class="n">${mm(u.amt,2)}</td><td class="n">due ${u.due}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+      ${on.prov?`<section><div class="eyebrow">Appendix</div><h2>Data sources and approvals</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Source</th><th>Approved</th></tr></thead><tbody>
+        ${audit.filter(a=>a.what.startsWith("Approved")||a.who==="System").map(a=>`<tr><td>${(w=>w[0].toUpperCase()+w.slice(1))(a.what.replace(/^Approved /,""))}</td><td class="small muted">${esc((a.det.match(/source: ([^·]+)/)||[,"Custodian feed"])[1])}</td><td class="small">${a.who.split(",")[0]} · ${a.t}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+    </div>
+  </div>`;
+}
+function toggleEdit(){ if(S.editing){S.commentary=$("#comm").innerHTML; toast("Commentary saved to draft.");} S.editing=!S.editing; route(); if(S.editing) $("#comm").focus(); }
+
+/* ---------- Audit ---------- */
+function vAudit(){
+  return `<div class="pagehead"><div><h1>Audit trail</h1><p>Every approval, edit and override, with who did it and which file it came from.</p></div></div>
+  <div class="card"><ul class="audit">${audit.map(a=>`<li><div class="small muted">${a.t}</div><div><b>${esc(a.what)}</b><div class="small">${esc(a.who)}</div><div class="small muted" style="margin-top:3px">${esc(a.det)}</div></div></li>`).join("")}</ul></div>`;
+}
+
+route();
+</script>
+
+</body>
+</html>
