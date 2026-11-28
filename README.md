@@ -2,7 +2,7 @@
 
 A clickable prototype for a small in-house investment office at a mid-size college endowment ($1B–$3B). It shows how AI can reduce the overhead of managing external data (manager statements, capital notices, custodian files) while a person reviews and approves everything before it reaches the analytics.
 
-**All data is fictional.** Wrenfield College, the funds, managers, and figures are made up. Document extraction is simulated on two sample documents.
+**All data is fictional.** Wrenfield College, the funds, managers, and figures are made up. Document extraction is simulated on sample documents.
 
 ## Run it
 
@@ -11,17 +11,21 @@ Open `index.html` in any browser, or use the GitHub Pages link for this reposito
 ## What's in it
 
 - **Dashboard**: total fund vs. policy benchmark, allocation vs. policy ranges, fund tracking and manager performance vs. benchmarks. Private funds show IRR, TVPI, PME spread, and the as-of date of their latest approved NAV.
-- **Add data**: pick a received file or drop your own, confirm the fund, and choose which analytics it should update.
-- **Review**: source document side by side with extracted values. Flagged values come first, with confidence scores and automatic checks against the custodian, the prior quarter, and LPA terms. Edit a value or accept it with a written reason. Approval is blocked until every flag is resolved.
+- **Statements outstanding**: a dashboard count of Q3 private fund statements not yet approved. Click it for each fund's expected date, status (received, in review, overdue, not yet due) and notes.
+- **Spending policy and liquidity**: the payout calculation (4.5% of the trailing 12 quarter-end values), the effective rate, and six-month cash needs from spending draws and capital calls against cash and expected distributions.
+- **Add data**: connected sources (GP portals, statements inbox, custodian) collect new documents into a holding list. A person chooses which to extract, with the suggested fund and destination shown. Files from GPs that aren't connected can be dropped in.
+- **Review**: source document side by side with extracted values. Flagged values come first, with confidence scores and automatic checks against the custodian, the prior quarter and LPA terms. Edit a value or accept it with a written reason. Documents that pass every check can be approved together. Changes to wire or bank instructions need a second approver.
+- **Time saved**: documents processed this quarter, share that passed every check, and estimated staff hours saved.
 - **IC report**: quarterly investment committee report built only from approved data, with AI-drafted commentary tied to its sources and a data provenance appendix.
-- **Audit trail**: every approval, edit, and override.
+- **Audit trail**: every approval, edit and override, plus the approval rules and data controls.
 
 ## Suggested walkthrough
 
-1. Add data → choose the Ridgeline Capital Partners IV Q3 statement → Extract data.
-2. Ending NAV was misread (92,945,400 vs. 92,495,400 on the source). The roll-forward check flags it. Click the value to see it highlighted in the source, then correct it.
-3. Distributions don't match custodian cash. Accept with a note citing footnote 3 (withholding tax).
-4. Approve and post. The dashboard row updates, and the IC report and audit trail reflect the change.
-5. Optional: add the Harbor Point capital call, which flags changed wire instructions.
+1. Dashboard: open **Q3 statements outstanding** to see what's missing.
+2. Add data → **Check now** to collect two new documents. Select all four and **Extract selected**.
+3. Review → **Approve all clean** for the two documents that passed every check.
+4. Open Ridgeline. Ending NAV was misread (92,945,400 vs. 92,495,400 on the source), and the roll-forward check flags it. Correct it. Accept the distributions difference with a note citing footnote 3. Approve.
+5. Open Harbor Point. The wire instructions changed. Accept with a note and send for second approval, then switch to M. Chen (top right) and approve as the second person.
+6. Back on the dashboard, see the updated rows, the outstanding count, and the liquidity effect of the new call. Then open the IC report and the audit trail.
 
 State is held in the page and resets on reload.

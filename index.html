@@ -49,7 +49,7 @@ nav.tabs a{color:var(--muted);text-decoration:none;padding:7px 12px;border-radiu
 nav.tabs a:hover{background:var(--surface-2);color:var(--fg)}
 nav.tabs a.on{background:var(--accent-soft);color:var(--accent)}
 .badge{background:var(--warn);color:var(--surface);border-radius:999px;font-size:.7rem;padding:0 6px;font-weight:700;min-width:18px;text-align:center}
-.proto{margin-left:auto;font-size:.72rem;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.proto{font-size:.72rem;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 main .wrap{padding-block:22px 60px;display:flex;flex-direction:column;gap:18px}
 .pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .pagehead p{margin:4px 0 0;color:var(--muted)}
@@ -157,6 +157,8 @@ textarea{resize:vertical;min-height:70px;line-height:1.5}
 .approvebar{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(0,0,0,.06);margin-bottom:env(safe-area-inset-bottom,0px)}
 .diff{font-size:.8rem;color:var(--muted)}
 .diff b{color:var(--fg);font-family:var(--f-mono);font-weight:500}
+.diff strong{color:var(--fg);font-weight:600}
+td .btn{font-family:var(--f-body)}
 /* report */
 .rep{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.rep{grid-template-columns:minmax(0,1fr)}}
@@ -172,6 +174,13 @@ textarea{resize:vertical;min-height:70px;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.88rem;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .lag{font-size:.7rem}
+.who{margin-left:auto;font-size:.75rem;color:var(--muted);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.who select{width:auto;padding:4px 6px;font-size:.78rem}
+.kpilink{text-decoration:none;color:inherit;display:block}.kpilink:hover{border-color:var(--accent)}
+.stat .lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.stat .val{font-family:var(--f-display);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.stat .val span{font-family:var(--f-body);font-size:.78rem;font-weight:400}
+.stat .foot{font-size:.76rem;color:var(--muted)}
 @media (max-width:560px){.alloc .ar{grid-template-columns:96px minmax(0,1fr) 70px;font-size:.78rem}.paper{padding:18px}.repdoc{padding:18px}.audit li{grid-template-columns:minmax(0,1fr)}}
 </style>
 
@@ -184,6 +193,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.5}
     <a href="#report" data-v="report">IC report</a>
     <a href="#audit" data-v="audit">Audit trail</a>
   </nav>
+  <label class="who" for="whoSel">Signed in as <select id="whoSel" onchange="S.user=+this.value;rerender()"><option value="0">Dana Reyes · Analyst</option><option value="1">M. Chen · Director</option></select></label>
   <span class="proto">Prototype · fictional data · extraction simulated</span>
 </div></header>
 <main><div class="wrap" id="view"></div></main>
@@ -191,7 +201,10 @@ textarea{resize:vertical;min-height:70px;line-height:1.5}
 
 <script>
 /* ---------- Fictional data ---------- */
+const USERS = [{name:"Dana Reyes", role:"Investment Analyst"},{name:"M. Chen", role:"Director of Investments"}];
 const USER = "Dana Reyes, Investment Analyst";
+function me(){const u=USERS[S.user||0]; return u.name+", "+u.role}
+function meName(){return USERS[S.user||0].name}
 const Q = "Q3 2026", QEND = "9/30/2026", PRIOR = "6/30/2026";
 const CLASSES = [
   {k:"ge", name:"Global Equity", tgt:38, lo:30, hi:45},
@@ -224,6 +237,27 @@ const funds = [
 const TOTAL_PERF = {periods:["QTD","1 yr","3 yr","5 yr","10 yr"], fund:[4.1,12.9,10.6,7.1,9.0], policy:[4.5,13.4,10.9,6.9,8.7]};
 const FY = {years:["FY17","FY18","FY19","FY20","FY21","FY22","FY23","FY24","FY25","FY26"], fund:[12.4,7.9,5.6,2.1,31.8,-3.4,5.9,9.6,10.8,12.6], policy:[11.6,7.6,6.2,3.0,27.9,-4.8,6.6,10.1,10.2,13.1]};
 const upcoming = [{fund:"Summit Lane Buyout VI", amt:3.1, due:"12/3/2026", status:"Approved 11/18"}];
+// Q3 private fund statements not yet approved (33 private funds in total; 23 approved before today)
+const PRIV_STMTS = 33;
+const OUTST = [
+  {id:"ridge", fund:"Ridgeline Capital Partners IV", grp:"Private Equity", nav:88.6, exp:"11/15/2026", note:"Posted to GP portal 11/24"},
+  {id:"ashby", fund:"Ashby Lane Buyout III", grp:"Private Equity", nav:14.2, exp:"11/20/2026", note:"GP cites audit adjustments; now promised 12/3"},
+  {id:"thorn", fund:"Thornfield Secondaries II", grp:"Private Equity", nav:9.8, exp:"12/15/2026", note:"Secondaries funds report about 75 days after quarter-end"},
+  {id:"pell", fund:"Pellston Growth I", grp:"Private Equity", nav:11.5, exp:"11/30/2026", note:""},
+  {id:"harbor", fund:"Harbor Point Ventures VII", grp:"Venture Capital", nav:52.8, exp:"12/5/2026", note:"Call notice #14 received 11/26; statement not posted yet"},
+  {id:"quarry", fund:"Quarry Hill Ventures IV", grp:"Venture Capital", nav:12.7, exp:"12/1/2026", note:""},
+  {id:"blue", fund:"Bluewater Seed V", grp:"Venture Capital", nav:6.4, exp:"12/10/2026", note:""},
+  {id:"northl", fund:"Northline Ventures II", grp:"Venture Capital", nav:8.9, exp:"11/25/2026", note:"Reminder emailed to GP investor relations 11/26"},
+  {id:"west", fund:"Westfall Real Estate Partners V", grp:"Real Assets", nav:48.9, exp:"11/30/2026", note:""},
+  {id:"calder", fund:"Calder Ag & Timber I", grp:"Real Assets", nav:10.3, exp:"11/30/2026", note:""},
+];
+// Spending policy: 4.5% of the trailing 12 quarter-end market values ($M), paid in four quarterly draws
+const SPEND_RATE = 4.5;
+const MV12 = [["9/23",1512],["12/23",1566],["3/24",1598],["6/24",1611],["9/24",1655],["12/24",1642],["3/25",1633],["6/25",1688],["9/25",1731],["12/25",1749],["3/26",1772],["6/26",1791]];
+const PACING = {dists:31.0, calls:38.0}; // pacing-model estimates, Dec 2026 to May 2027
+// Time-saved model: typical manual minutes per document vs. review minutes here
+const MANUAL_MIN = {"Quarterly capital account statement":75, "Capital call notice":30, "Distribution notice":25};
+const SEED = {docs:38, clean:31, flagged:7, flaggedValues:12, manualMin:2310, reviewMin:2*31+11*7};
 
 const audit = [
   {t:"Nov 21, 2026 4:12 PM", who:"M. Chen, Director of Investments", what:"Approved Q3 2026 statement for Meridian Timber & Infrastructure II", det:"NAV $61.9M → $63.7M · 2 fields edited · source: Meridian_II_Q3-2026_CAS.pdf"},
@@ -236,7 +270,7 @@ const audit = [
 const SAMPLES = {
   ridge:{
     file:"Ridgeline_Capital_IV_Q3-2026_Capital_Account_Statement.pdf", kind:"pdf", pages:2, size:"412 KB", received:"Nov 24 · GP portal download",
-    docType:"Quarterly capital account statement", fund:"ridge", period:"Q3 2026 (7/1–9/30/2026)",
+    stmt:true, docType:"Quarterly capital account statement", fund:"ridge", period:"Q3 2026 (7/1–9/30/2026)",
     targets:["nav","cash","perf","report"],
     fields:[
       {k:"begin", label:"Beginning NAV (6/30/2026)", v:88612400, money:true, conf:99, loc:"p.1 · Capital account summary"},
@@ -272,7 +306,7 @@ const SAMPLES = {
   harbor:{
     file:"HarborPoint_VII_Capital_Call_14.pdf", kind:"pdf", pages:1, size:"188 KB", received:"Nov 26 · emailed by GP, saved by M. Chen",
     docType:"Capital call notice", fund:"harbor", period:"Call #14, due 12/10/2026",
-    targets:["cash","report"],
+    targets:["cash","report"], dual:["wire"],
     fields:[
       {k:"amt", label:"Capital call amount", v:2400000, money:true, conf:98, loc:"p.1 · Call summary"},
       {k:"due", label:"Due date", v:"12/10/2026", text:true, conf:99, loc:"p.1 · Call summary"},
@@ -288,9 +322,51 @@ const SAMPLES = {
         inv:{ok:true, msg:"Portfolio companies named on the notice: 2 follow-ons."},
         fee:{ok:true, msg:"Equals 1.6% × $60.0M ÷ 4, per LPA on file."},
         unf:{ok:Math.abs(f.unf-(17100000-f.amt))<1, msg: Math.abs(f.unf-(17100000-f.amt))<1 ? "Prior unfunded $17.1M − this call = "+money(17100000-f.amt)+"." : "Expected "+money(17100000-f.amt)+" from prior unfunded."},
-        wire:{ok:false, msg:"Differs from instructions on file (Bank of Lowell ••••8820, verified Mar 2025). Confirm by phone with a known GP contact before funding."},
+        wire:{ok:false, msg:"Differs from instructions on file (Bank of Lowell ••••8820, verified Mar 2025). Confirm by phone with a known GP contact before funding. Needs a second approver."},
       };
     }
+  },
+  west:{
+    file:"Westfall_REP_V_Q3_2026_Statement.pdf", pages:3, size:"530 KB", received:"Nov 28 · GP portal, collected automatically",
+    stmt:true, docType:"Quarterly capital account statement", fund:"west", period:"Q3 2026 (7/1–9/30/2026)", targets:["nav","cash","perf","report"],
+    title:"Westfall Real Estate Partners V, L.P.", sub:"Partner Capital Account Statement · Period ended September 30, 2026",
+    fields:[
+      {k:"begin", label:"Beginning NAV (6/30/2026)", v:48900000, money:true, conf:99, loc:"p.1 · Capital account"},
+      {k:"dist", label:"Distributions", v:1150000, money:true, conf:98, loc:"p.1 · Capital account"},
+      {k:"mfee", label:"Management fees", v:125000, money:true, conf:97, loc:"p.1 · Capital account"},
+      {k:"gain", label:"Net gain incl. unrealized", v:1265000, money:true, conf:95, loc:"p.1 · Capital account"},
+      {k:"end", label:"Ending NAV (9/30/2026)", v:48890000, money:true, conf:98, loc:"p.1 · Capital account"},
+      {k:"unfunded", label:"Unfunded commitment", v:6300000, money:true, conf:97, loc:"p.2 · Commitment summary"},
+      {k:"irr", label:"Net IRR since inception", v:6.3, pct:true, conf:96, loc:"p.3 · Performance"},
+      {k:"tvpi", label:"TVPI", v:1.10, mult:true, conf:96, loc:"p.3 · Performance"},
+    ],
+    checks(f){ const roll=f.begin-f.dist-f.mfee+f.gain; return {
+      begin:{ok:f.begin===48900000, msg:"Matches the 6/30 NAV on file."},
+      dist:{ok:f.dist===1150000, msg:"Matches custodian receipt on 9/22/2026 ($1,150,000)."},
+      mfee:{ok:true, msg:"Equals 1.0% × $50.0M commitment ÷ 4, per LPA on file."},
+      gain:{ok:true, msg:"Implies +2.6% for the quarter, in line with value-add real estate marks."},
+      end:{ok:Math.abs(f.end-roll)<1, msg:Math.abs(f.end-roll)<1?"Rolls forward to "+money(roll)+".":"Roll-forward gives "+money(roll)+". Possible misread."},
+      unfunded:{ok:true, msg:"No calls this quarter, so unfunded is unchanged."},
+      irr:{ok:true, msg:"Up from 6.2% last quarter."},
+      tvpi:{ok:true, msg:"Recomputed from the statement: 1.10x."}}; }
+  },
+  mdist:{
+    file:"Meridian_II_Distribution_Notice_Nov2026.pdf", pages:1, size:"96 KB", received:"Nov 27 · statements inbox, collected automatically",
+    docType:"Distribution notice", fund:"merid", period:"Distribution dated 11/20/2026", targets:["cash","report"],
+    title:"Meridian Timber & Infrastructure Fund II, L.P.", sub:"Notice of Distribution · November 20, 2026",
+    fields:[
+      {k:"amt", label:"Distribution amount", v:1400000, money:true, conf:99, loc:"p.1 · Distribution summary"},
+      {k:"date", label:"Payment date", v:"11/20/2026", text:true, conf:99, loc:"p.1 · Distribution summary"},
+      {k:"roc", label:"Return of capital", v:1100000, money:true, conf:97, loc:"p.1 · Character of distribution"},
+      {k:"gain", label:"Realized gain", v:300000, money:true, conf:97, loc:"p.1 · Character of distribution"},
+      {k:"recall", label:"Recallable portion", v:0, money:true, conf:94, loc:"p.1 · Character of distribution"},
+    ],
+    checks(f){ return {
+      amt:{ok:f.amt===f.roc+f.gain, msg:"Equals return of capital + gain. Custodian received $1,400,000 on 11/20/2026."},
+      date:{ok:true, msg:"Matches the custodian value date."},
+      roc:{ok:true, msg:"Within remaining paid-in capital."},
+      gain:{ok:true, msg:"Consistent with the timberland sale described in the Q3 letter."},
+      recall:{ok:true, msg:"Nothing recallable, so unfunded stays at $12.4M."}}; }
   }
 };
 const TARGETS = {
@@ -301,7 +377,7 @@ const TARGETS = {
 };
 
 /* ---------- App state ---------- */
-const S = {queue:[], selected:null, activeField:null, sections:{perf:true,alloc:true,mgr:true,priv:true,comm:true,prov:true}, flashed:null, commentary:null, editing:false, uploaded:null};
+const S = {user:0, received:["ridge","harbor"], pick:[], newly:[], synced:false, syncing:false, lastView:null, queue:[], selected:null, activeField:null, sections:{perf:true,alloc:true,spend:true,mgr:true,priv:true,comm:true,prov:true}, flashed:null, commentary:null, editing:false, uploaded:null};
 let docSeq = 1;
 
 /* ---------- helpers ---------- */
@@ -315,21 +391,43 @@ function parseField(f, s){ if(f.text) return s.trim(); const n = parseFloat(Stri
 function total(){return funds.reduce((a,f)=>a+f.nav,0)}
 function toast(msg){const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3400)}
 function nowStr(){return new Date(2026,10,28,15,0).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
-function pending(){return S.queue.filter(d=>d.status==="review")}
+function pending(){return S.queue.filter(d=>d.status==="review"||d.status==="second")}
+function fundName(id){return funds.find(f=>f.id===id).name}
+function origFails(d){const v={}; d.fields.forEach(f=>v[f.k]=f.orig); const c=SAMPLES[d.sample].checks(v); return d.fields.filter(f=>!c[f.k].ok).map(f=>f.k)}
+function openFlags(d){const c=docChecks(d); return d.fields.filter(f=>!c[f.k].ok&&!f.resolved).length}
+function needsDual(d){const s=SAMPLES[d.sample]; return !!s.dual && s.dual.some(k=>origFails(d).includes(k))}
+function stats(){
+  let docs=SEED.docs, clean=SEED.clean, flagged=SEED.flagged, fv=SEED.flaggedValues, man=SEED.manualMin, rev=SEED.reviewMin;
+  S.queue.filter(d=>d.status==="approved").forEach(d=>{docs++; const n=origFails(d).length; if(n){flagged++; fv+=n; rev+=11}else{clean++; rev+=2} man+=MANUAL_MIN[d.docType]||45;});
+  return {docs, clean, flagged, flaggedValues:fv, pctClean:Math.round(clean/docs*100), manualH:man/60, reviewH:rev/60, saved:(man-rev)/60};
+}
+function outStatus(o){
+  if(o.done) return {k:"done", t:"Approved today", c:"ok"};
+  const d=S.queue.find(x=>x.fund===o.id && SAMPLES[x.sample].stmt && (x.status==="review"||x.status==="second"));
+  if(d) return {k:"review", t:"In review", c:"info", doc:d.id};
+  const r=S.received.find(k=>SAMPLES[k].fund===o.id && SAMPLES[k].stmt);
+  if(r) return {k:"recv", t:"Received, not added", c:"info", sample:r};
+  const days=Math.round((new Date(2026,10,28)-new Date(o.exp))/864e5);
+  if(days>0) return {k:"overdue", t:"Overdue "+days+" day"+(days>1?"s":""), c:"crit"};
+  return {k:"exp", t:"Not yet due", c:"mute"};
+}
+function outOpen(){return OUTST.filter(o=>outStatus(o).k!=="done")}
 function lagged(){return funds.filter(f=>f.asOf!==QEND)}
 
 /* ---------- Router ---------- */
-const VIEWS = {dashboard:vDashboard, add:vAdd, queue:vQueue, review:vReview, report:vReport, audit:vAudit};
+const VIEWS = {dashboard:vDashboard, outstanding:vOutstanding, add:vAdd, queue:vQueue, review:vReview, report:vReport, audit:vAudit};
 function route(){
   let v = location.hash.replace("#","") || "dashboard";
   if(!VIEWS[v]) v="dashboard";
   if(v==="review" && !S.selected) v="queue";
-  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on", a.dataset.v===v || (v==="review"&&a.dataset.v==="queue")));
+  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on", a.dataset.v===v || (v==="review"&&a.dataset.v==="queue") || (v==="outstanding"&&a.dataset.v==="dashboard")));
   const n = pending().length; const b=$("#qbadge"); b.hidden=!n; b.textContent=n;
   $("#view").innerHTML = VIEWS[v]();
   if(VIEWS[v].after) VIEWS[v].after();
-  window.scrollTo(0,0);
+  if(S.lastView!==v) window.scrollTo(0,0); S.lastView=v;
+  const ws=document.getElementById("whoSel"); if(ws) ws.value=S.user;
 }
+function rerender(){const y=window.scrollY; route(); window.scrollTo(0,y);}
 function go(v){ if(location.hash==="#"+v) route(); else location.hash=v; }
 window.addEventListener("hashchange", route);
 
@@ -349,7 +447,8 @@ function vDashboard(){
     <div class="card kpi"><div class="lab">QTD return vs. policy</div><div class="val">${TOTAL_PERF.fund[0].toFixed(1)}%</div><div class="foot">Policy ${TOTAL_PERF.policy[0].toFixed(1)}% · <span class="${ex<0?"neg":"pos"}">${sgn(ex)} pts</span></div></div>
     <div class="card kpi"><div class="lab">10-yr return vs. policy</div><div class="val">${TOTAL_PERF.fund[4].toFixed(1)}%</div><div class="foot">Policy ${TOTAL_PERF.policy[4].toFixed(1)}% · <span class="pos">${sgn(TOTAL_PERF.fund[4]-TOTAL_PERF.policy[4])} pts</span> · CPI+5% goal 8.1%</div></div>
     <div class="card kpi"><div class="lab">Unfunded commitments</div><div class="val">${mm(unfunded,1)}</div><div class="foot">${(unfunded/T*100).toFixed(1)}% of fund · next call ${upcoming[0]?upcoming[0].due:"none"}</div></div>
-    <div class="card kpi"><div class="lab">NAV on lagged marks</div><div class="val">${(lagNav/T*100).toFixed(1)}%</div><div class="foot">${lag.length} line items still at ${PRIOR}</div></div>
+    <a class="card kpi kpilink" href="#outstanding"><div class="lab">Q3 statements outstanding</div><div class="val">${outOpen().length} <span class="small muted" style="font-family:var(--f-body);font-size:.8rem;font-weight:400">of ${PRIV_STMTS}</span></div><div class="foot">${(lagNav/T*100).toFixed(1)}% of NAV still on ${PRIOR} marks · <span style="color:var(--accent)">See which</span></div></a>
+    <a class="card kpi kpilink" href="#queue"><div class="lab">Staff hours saved, ${Q}</div><div class="val">${stats().saved.toFixed(0)} hrs</div><div class="foot">${stats().docs} documents · ${stats().pctClean}% passed every check</div></a>
   </div>
   <div class="grid g-2">
     <div class="card"><h2>Growth of $100 vs. policy benchmark</h2><div class="sub">Fiscal years ending June 30, net of fees</div>${growthChart()}
@@ -367,6 +466,7 @@ function vDashboard(){
       </tbody></table></div>
     </div>
   </div>
+  ${spendingPanel()}
   <div class="card"><div class="row" style="justify-content:space-between"><h2>Fund tracking and manager performance</h2><span class="small muted">Public funds net of fees vs. benchmark · Private funds: since-inception IRR, TVPI and PME spread vs. MSCI ACWI</span></div>
     <div class="tablewrap" style="margin-top:8px"><table>
     <thead><tr><th>Fund</th><th class="n">NAV</th><th>NAV as of</th><th class="n">QTD</th><th class="n">Bench QTD</th><th class="n">1 yr</th><th class="n">Bench 1 yr</th><th class="n">3 yr excess</th><th class="n">IRR</th><th class="n">TVPI</th><th class="n">PME spread</th><th>Source</th></tr></thead>
@@ -389,6 +489,49 @@ function vDashboard(){
 }
 vDashboard.after = ()=>{ if(S.flashed){ const r=document.getElementById("row-"+S.flashed); if(r) r.scrollIntoView({block:"center"}); setTimeout(()=>{S.flashed=null},2500);} };
 
+function spendCalc(){const avg=MV12.reduce((a,x)=>a+x[1],0)/MV12.length; const payout=avg*SPEND_RATE/100; return {avg, payout, q:payout/4, eff:payout/total()*100};}
+function spendChart(avg){
+  const W=520,H=150,pl=40,pr=10,pt=10,pb=22,n=MV12.length,min=1400,max=1900;
+  const bw=(W-pl-pr)/n, y=v=>pt+(H-pt-pb)*(1-(v-min)/(max-min));
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:560px" role="img" aria-label="Quarter-end market values, 12-quarter average ${avg.toFixed(0)} million">
+    ${[1400,1600,1800].map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${(t/1000).toFixed(1)}B</text>`).join("")}
+    ${MV12.map((m,i)=>`<rect x="${pl+i*bw+3}" y="${y(m[1])}" width="${bw-6}" height="${y(min)-y(m[1])}" fill="var(--accent)" fill-opacity="${i===n-1?1:.55}" rx="2"/>${i%2===1?`<text x="${pl+i*bw+bw/2}" y="${H-6}" text-anchor="middle">${m[0]}</text>`:""}`).join("")}
+    <line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--policy)" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="${pl+4}" y="${y(avg)-5}" style="fill:var(--policy);font-weight:600">12-quarter average $${(avg/1000).toFixed(2)}B</text>
+  </svg>`;
+}
+function spendingPanel(inReport){
+  const c=spendCalc(), T=total();
+  const calls=upcoming.reduce((a,u)=>a+u.amt,0);
+  const cash=funds.find(f=>f.id==="cash").nav;
+  const daily=["acwi","north","cash"].reduce((a,id)=>a+funds.find(f=>f.id===id).nav,0);
+  const src=cash+PACING.dists, uses=2*c.q+calls+PACING.calls, net=src-uses;
+  const r=(l,v,cls="",sub="")=>`<tr><td>${l}${sub?`<div class="small muted">${sub}</div>`:""}</td><td class="n ${cls}">${v}</td></tr>`;
+  return `<div class="${inReport?"":"card"}">${inReport?"":`<h2>Spending policy and liquidity</h2><div class="sub">FY2027 payout is ${SPEND_RATE}% of the average of the last 12 quarter-end market values (Board spending policy, amended May 2024)</div>`}
+  <div class="grid g-2">
+    <div style="min-width:0">${spendChart(c.avg)}
+      <div class="tablewrap" style="margin-top:8px"><table><tbody>
+        ${r("Average of 12 quarter-end values", mm(c.avg), "", "9/30/2023 to 6/30/2026")}
+        ${r("× spending rate", SPEND_RATE.toFixed(1)+"%")}
+        ${r("<b>FY2027 payout to the operating budget</b>", "<b>"+mm(c.payout)+"</b>")}
+        ${r("Effective rate on current value", c.eff.toFixed(2)+"%", "", "payout ÷ "+mm(T)+" market value")}
+        ${r("Paid in four draws", mm(c.q)+" each", "", "Jul 15, Oct 15, Jan 15, Apr 15")}
+      </tbody></table></div>
+      <p class="small muted" style="margin:8px 0 0">Smoothing keeps the payout steady. The effective rate is below ${SPEND_RATE}% because the fund grew faster than its 3-year average.</p>
+    </div>
+    <div style="min-width:0"><h3>Cash needs, Dec 2026 to May 2027</h3>
+      <div class="tablewrap" style="margin-top:6px"><table><tbody>
+        ${r("Cash on hand", mm(cash))}
+        ${r("Expected distributions", mm(PACING.dists), "", "pacing model estimate")}
+        ${r("Spending draws", "("+mm(2*c.q)+")", "", "Jan 15 and Apr 15")}
+        ${r("Known capital calls", "("+mm(calls,2)+")", "", upcoming.length+" approved notice"+(upcoming.length>1?"s":""))}
+        ${r("Projected capital calls", "("+mm(PACING.calls)+")", "", "pacing model estimate on "+mm(funds.filter(f=>f.priv).reduce((a,f)=>a+f.priv.unfunded,0)+96,1)+" unfunded")}
+        ${r("<b>Net cash position</b>", "<b>"+(net<0?"("+mm(-net)+")":mm(net))+"</b>", net<0?"neg":"pos")}
+      </tbody></table></div>
+      <div class="notice ${net<0?"warn":"info"}" style="margin-top:10px"><span>${net<0?`Uses exceed cash and expected distributions by ${mm(-net)}. Plan a raise from fixed income before the January draw.`:`Covered, with ${mm(net)} to spare.`} Daily-liquid assets (cash, fixed income, index fund) total ${mm(daily)}, ${(daily/uses).toFixed(1)}x the six-month uses.</span></div>
+    </div>
+  </div></div>`;
+}
 function growthChart(){
   const W=560,H=210,pl=38,pr=82,pt=12,pb=26;
   const g=(arr)=>{let v=100;const o=[100];arr.forEach(r=>{v*=1+r/100;o.push(v)});return o};
@@ -421,6 +564,27 @@ function allocBars(){
     <div class="ar small muted"><span></span><div style="display:flex;justify-content:space-between"><span>0%</span><span>25%</span><span>50%</span></div><span></span></div></div>`;
 }
 
+/* ---------- Statements outstanding ---------- */
+function vOutstanding(){
+  const rows=OUTST.map(o=>({...o, st:outStatus(o)}));
+  const order={recv:0, review:1, overdue:2, exp:3, done:4};
+  rows.sort((a,b)=>order[a.st.k]-order[b.st.k] || new Date(a.exp)-new Date(b.exp));
+  const open=rows.filter(r=>r.st.k!=="done"); const navOut=open.reduce((a,r)=>a+r.nav,0);
+  const cnt=k=>rows.filter(r=>r.st.k===k).length;
+  return `<div class="pagehead"><div><a href="#dashboard" class="small">← Dashboard</a><h1 style="margin-top:4px">Q3 statements outstanding</h1><p>${open.length} of ${PRIV_STMTS} private fund statements for ${QEND} not yet approved. ${mm(navOut)} of NAV is carried at ${PRIOR} marks, adjusted for Q3 cash flows.</p></div><button class="btn" onclick="go('add')">Check connected sources</button></div>
+  <div class="card"><div class="grid g-kpi">
+    <div class="stat"><div class="lab">Received, not added</div><div class="val">${cnt("recv")}</div><div class="foot">waiting for someone to add</div></div>
+    <div class="stat"><div class="lab">In review</div><div class="val">${cnt("review")}</div><div class="foot">extracted, not approved</div></div>
+    <div class="stat"><div class="lab">Overdue</div><div class="val ${cnt("overdue")?"neg":""}">${cnt("overdue")}</div><div class="foot">past the GP's usual date</div></div>
+    <div class="stat"><div class="lab">Not yet due</div><div class="val">${cnt("exp")}</div><div class="foot">expected by 12/15</div></div>
+  </div></div>
+  <div class="card"><div class="tablewrap"><table><thead><tr><th>Fund</th><th>Asset class</th><th class="n">Carried NAV</th><th class="n">Expected</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><b>${r.fund}</b></td><td class="small">${r.grp}</td><td class="n">${mm(r.nav)}</td><td class="n">${r.exp}</td><td><span class="pill ${r.st.c}">${r.st.t}</span></td><td class="small muted">${r.note}</td>
+    <td class="n">${r.st.k==="recv"?`<button class="btn sm primary" onclick="pickSample('${r.st.sample}')">Add to review</button>`:r.st.k==="review"?`<button class="btn sm" onclick="openDoc('${r.st.doc}')">Open</button>`:r.st.k==="overdue"?`<button class="btn sm" onclick="toast('Prototype: would draft a reminder to the GP for you to review and send.')">Draft reminder</button>`:""}</td></tr>`).join("")}
+  </tbody></table></div>
+  <p class="small muted" style="margin:10px 0 0">Expected dates come from each GP's reporting history. Funds in the "Other" lines on the dashboard are listed individually here.</p></div>`;
+}
+
 /* ---------- Add data ---------- */
 let addStep = 1, addPick = null, addDraft = null;
 function vAdd(){
@@ -428,13 +592,19 @@ function vAdd(){
   const head = `<div class="pagehead"><div><h1>Add data</h1><p>Pick what to bring in, say where it goes, then review the extraction before anything posts.</p></div>
     <div class="steps">${steps.map((s,i)=>`<span class="${addStep===i+1?"on":""}">${i+1}. ${s}</span>`).join("")}</div></div>`;
   if(addStep===1){
-    const received = Object.entries(SAMPLES).filter(([k])=>!S.queue.some(d=>d.sample===k));
+    const received=S.received;
     return head+`
-    <div class="drop" id="drop"><b style="color:var(--fg)">Drop a manager statement, capital notice or custodian file</b><br>PDF, XLSX or CSV<br><br>
-      <label class="btn" for="fileIn">Browse files</label><input type="file" id="fileIn" hidden accept=".pdf,.csv,.xlsx,.xls"></div>
-    <div class="card"><h2>Received, not yet added</h2><div class="sub">Files saved from GP portals and email. They stay here until someone chooses to add them.</div>
-    ${received.length?`<div class="files">${received.map(([k,s])=>`<button class="file ${addPick===k?"sel":""}" onclick="pickSample('${k}')"><div class="ic">PDF</div><div><b>${esc(s.file)}</b><span>${s.received} · ${s.size} · ${s.pages} page${s.pages>1?"s":""}</span></div></button>`).join("")}</div>`:`<div class="empty">Nothing waiting. Drop a file above.</div>`}
-    </div>`;
+    <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Connected sources</h2><div class="sub" style="margin:2px 0 0">New documents are collected automatically and held below. Nothing is extracted or posted until someone chooses it.</div></div><button class="btn" onclick="syncSources()" ${S.syncing?"disabled":""}>${S.syncing?"Checking…":"Check now"}</button></div>
+      <div class="tablewrap"><table><tbody>
+        <tr><td><b>GP investor portals</b><div class="small muted">18 of 33 GPs connected. The other 15 email statements or need a manual download.</div></td><td class="small muted">Checked ${S.synced?"just now":"today 6:00 AM"}</td><td class="n"><span class="pill ok">Connected</span></td></tr>
+        <tr><td><b>Statements inbox</b><div class="small muted">statements@wrenfield.edu · attachments from GP emails</div></td><td class="small muted">Checked ${S.synced?"just now":"today 6:00 AM"}</td><td class="n"><span class="pill ok">Connected</span></td></tr>
+        <tr><td><b>Custodian</b><div class="small muted">Daily holdings and cash activity, used for automatic checks</div></td><td class="small muted">Loaded today 5:00 AM</td><td class="n"><span class="pill ok">Connected</span></td></tr>
+      </tbody></table></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Received, not yet added</h2><div class="sub" style="margin:2px 0 0">Select what to bring in. The suggested fund and destination are shown on each file.</div></div><button class="btn primary" ${S.pick.length?"":"disabled"} onclick="extractPicked()">Extract selected (${S.pick.length})</button></div>
+    ${received.length?`<div class="files" style="margin-top:12px">${received.map(k=>{const s=SAMPLES[k]; const on=S.pick.includes(k); return `<div class="file ${on?"sel":""}"><input type="checkbox" id="pk-${k}" ${on?"checked":""} onchange="togglePick('${k}')" style="margin-top:4px;accent-color:var(--accent)"><div class="ic">PDF</div><div style="min-width:0"><label for="pk-${k}"><b style="word-break:break-all">${esc(s.file)}</b></label><span>${s.received} · ${s.size}</span> ${S.newly.includes(k)?'<span class="pill info">New</span>':""}<div class="small" style="margin-top:6px">Suggested: ${fundName(s.fund)} · ${s.docType}</div><button class="btn ghost sm" style="padding-left:0" onclick="pickSample('${k}')">Change fund or destination</button></div></div>`}).join("")}</div>`:`<div class="empty">Nothing waiting. Check connected sources or drop a file below.</div>`}
+    </div>
+    <div class="drop" id="drop"><b style="color:var(--fg)">Or drop a file from a GP that isn't connected</b><br>PDF, XLSX or CSV<br><br>
+      <label class="btn" for="fileIn">Browse files</label><input type="file" id="fileIn" hidden accept=".pdf,.csv,.xlsx,.xls"></div>`;
   }
   if(addStep===2){
     const s=SAMPLES[addDraft.sample];
@@ -450,8 +620,9 @@ function vAdd(){
       <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" onclick="addStep=1;route()">Back</button><button class="btn primary" onclick="runExtract()">Extract data</button></div>
     </div>`;
   }
-  return head+`<div class="card"><h2>Extracting ${esc(addDraft.file)}</h2><div class="sub">Usually under a minute for a statement this size.</div><div class="proc" id="proc">
-    ${["Reading "+SAMPLES[addDraft.sample].pages+" page(s) and locating tables","Extracting "+SAMPLES[addDraft.sample].fields.length+" values with source locations","Checking against custodian cash activity","Checking against prior approved quarter and LPA terms","Ordering flagged values first for review"].map(t=>`<div>${t}</div>`).join("")}</div></div>`;
+  const L=addDraft.list||[addDraft.sample]; const pages=L.reduce((a,k)=>a+SAMPLES[k].pages,0), nf=L.reduce((a,k)=>a+SAMPLES[k].fields.length,0);
+  return head+`<div class="card"><h2>Extracting ${esc(addDraft.file)}</h2><div class="sub">Usually under a minute per document.</div><div class="proc" id="proc">
+    ${["Reading "+pages+" page"+(pages>1?"s":"")+" and locating tables","Extracting "+nf+" values with source locations","Checking against custodian cash activity","Checking against the prior approved quarter and LPA terms","Ordering flagged values first for review"].map(t=>`<div>${t}</div>`).join("")}</div></div>`;
 }
 vAdd.after = ()=>{
   const d=$("#drop"); if(!d) return;
@@ -463,29 +634,67 @@ vAdd.after = ()=>{
 };
 function pickSample(k){ addPick=k; startDraft(k, SAMPLES[k].file); }
 function startDraft(k,file){ addDraft={sample:k,file}; addStep=2; route(); }
-function runExtract(){
-  const s=SAMPLES[addDraft.sample];
-  const targets=[...document.querySelectorAll(".tgt:checked")].map(i=>i.value);
-  const fundId=$("#dfund").value;
-  addStep=3; route();
-  const rows=[...document.querySelectorAll("#proc div")]; let i=0;
-  const tick=()=>{ if(i>0) rows[i-1].className="done"; if(i<rows.length){rows[i].className="run"; i++; setTimeout(tick,520);} else {
-    const doc={id:"d"+(docSeq++), sample:addDraft.sample, file:addDraft.file, fund:fundId, targets, docType:$("#dtype")?.value||s.docType, status:"review", added:nowStr(),
-      fields:s.fields.map(f=>({...f, cur:f.v, orig:f.v, resolved:false, note:""}))};
-    S.queue.push(doc); S.selected=doc.id; S.activeField=null; addStep=1; addPick=null; addDraft=null; go("review"); } };
+function makeDoc(k,file,fundId,targets,docType){
+  const s=SAMPLES[k];
+  const doc={id:"d"+(docSeq++), sample:k, file, fund:fundId||s.fund, targets:targets||s.targets, docType:docType||s.docType, status:"review", added:nowStr(),
+    fields:s.fields.map(f=>({...f, cur:f.v, orig:f.v, resolved:false, note:""}))};
+  S.queue.push(doc); if(file===s.file) S.received=S.received.filter(x=>x!==k); S.pick=S.pick.filter(x=>x!==k); return doc;
+}
+function animateExtract(after){
+  addStep=3; route(); const rows=[...document.querySelectorAll("#proc div")]; let i=0;
+  const tick=()=>{ if(i>0) rows[i-1].className="done"; if(i<rows.length){rows[i].className="run"; i++; setTimeout(tick,480);} else after(); };
   tick();
+}
+function runExtract(){
+  const k=addDraft.sample, file=addDraft.file; const targets=[...document.querySelectorAll(".tgt:checked")].map(i=>i.value); const fundId=$("#dfund").value, dt=$("#dtype").value;
+  addDraft.list=[k];
+  animateExtract(()=>{const doc=makeDoc(k,file,fundId,targets,dt); S.selected=doc.id; S.activeField=null; addStep=1; addPick=null; addDraft=null; go("review");});
+}
+function extractPicked(){
+  const keys=S.pick.slice(); if(!keys.length) return;
+  addDraft={list:keys, sample:keys[0], file:keys.length===1?SAMPLES[keys[0]].file:keys.length+" documents"};
+  animateExtract(()=>{const docs=keys.map(k=>makeDoc(k,SAMPLES[k].file)); addStep=1; addDraft=null;
+    if(docs.length===1){S.selected=docs[0].id; S.activeField=null; go("review");} else {toast(docs.length+" documents extracted. Ones that pass every check can be approved together."); go("queue");}});
+}
+function togglePick(k){const i=S.pick.indexOf(k); if(i<0) S.pick.push(k); else S.pick.splice(i,1); rerender();}
+function syncSources(){
+  if(S.synced){toast("No new documents since the last check."); return;}
+  S.syncing=true; rerender();
+  setTimeout(()=>{
+    const add=["west","mdist"].filter(k=>!S.received.includes(k)&&!S.queue.some(d=>d.sample===k));
+    S.received.push(...add); S.newly=add; S.synced=true; S.syncing=false;
+    audit.unshift({t:nowStr(), who:"System", what:"Collected "+add.length+" new documents from connected sources", det:add.map(k=>SAMPLES[k].file).join("; ")+" · held in Received until a person adds them"});
+    toast(add.length+" new documents collected. Nothing posts until you add and approve them."); if(S.lastView==="add") rerender();
+  },1300);
 }
 
 /* ---------- Review queue ---------- */
 function vQueue(){
-  const items=S.queue.slice().reverse();
+  const items=S.queue.slice().reverse(); const st=stats();
+  const clean=S.queue.filter(d=>d.status==="review" && origFails(d).length===0);
+  const statusPill=d=>{ if(d.status==="approved") return `<span class="pill ok">Approved by ${d.approvedBy}</span>`; if(d.status==="rejected") return `<span class="pill mute">Sent back</span>`;
+    if(d.status==="second") return `<span class="pill warn">Awaiting second approver</span>`; const fl=openFlags(d); if(fl) return `<span class="pill warn">${fl} to resolve</span>`;
+    return origFails(d).length?`<span class="pill info">Ready to approve</span>`:`<span class="pill ok">Passed every check</span>`; };
   return `<div class="pagehead"><div><h1>Review</h1><p>Extracted documents wait here until a person approves them. Approved data is the only data the dashboard and IC report use.</p></div><button class="btn primary" onclick="go('add')">Add data</button></div>
-  <div class="card">${items.length?`<div class="tablewrap"><table><thead><tr><th>Document</th><th>Fund</th><th>Updates</th><th class="n">Values</th><th>Status</th><th></th></tr></thead><tbody>
-  ${items.map(d=>{const c=docChecks(d); const fl=d.fields.filter(f=>!c[f.k].ok&&!f.resolved).length; const fund=funds.find(f=>f.id===d.fund);
-    return `<tr><td><b>${esc(d.file)}</b><div class="small muted">${d.docType} · added ${d.added}</div></td><td>${fund.name}</td><td class="small">${d.targets.map(t=>TARGETS[t].label).join(", ")}</td><td class="n">${d.fields.length}</td>
-    <td>${d.status==="approved"?`<span class="pill ok">Approved</span>`:d.status==="rejected"?`<span class="pill mute">Sent back</span>`:fl?`<span class="pill warn">${fl} to resolve</span>`:`<span class="pill info">Ready to approve</span>`}</td>
-    <td class="n">${d.status==="review"?`<button class="btn sm primary" onclick="openDoc('${d.id}')">Review</button>`:`<button class="btn sm" onclick="openDoc('${d.id}')">View</button>`}</td></tr>`}).join("")}
-  </tbody></table></div>`:`<div class="empty"><b style="color:var(--fg)">No documents in review.</b><br>Choose a file under Add data to start.<br><br><button class="btn primary" onclick="go('add')">Add data</button></div>`}</div>`;
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>${Q} intake so far</h2><span class="small muted">Hours are estimates: typical manual keying and reconciliation time per document type vs. review time here</span></div>
+    <div class="grid g-kpi" style="margin-top:6px">
+      <div class="stat"><div class="lab">Documents processed</div><div class="val">${st.docs}</div><div class="foot">since 10/1/2026</div></div>
+      <div class="stat"><div class="lab">Passed every check</div><div class="val">${st.clean} <span class="muted">${st.pctClean}%</span></div><div class="foot">approved in bulk, about 2 min each</div></div>
+      <div class="stat"><div class="lab">Needed review</div><div class="val">${st.flagged}</div><div class="foot">${st.flaggedValues} values corrected or explained</div></div>
+      <div class="stat"><div class="lab">Staff hours</div><div class="val">${st.reviewH.toFixed(1)} <span class="muted">vs. ${st.manualH.toFixed(0)} by hand</span></div><div class="foot">spent reviewing here</div></div>
+      <div class="stat"><div class="lab">Hours saved</div><div class="val pos">${st.saved.toFixed(0)}</div><div class="foot">about ${Math.round(st.saved/st.docs*60)} min per document</div></div>
+    </div></div>
+  <div class="card">
+  ${clean.length?`<div class="notice ok" style="margin-bottom:12px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span><b>${clean.length} document${clean.length>1?"s":""} passed every check.</b> Approve them together, or open one to look first.</span><button class="btn primary sm" onclick="bulkApprove()">Approve all clean (${clean.length})</button></div>`:""}
+  ${items.length?`<div class="tablewrap"><table><thead><tr><th>Document</th><th>Fund</th><th>Updates</th><th class="n">Values</th><th>Status</th><th></th></tr></thead><tbody>
+  ${items.map(d=>`<tr><td><b>${esc(d.file)}</b><div class="small muted">${d.docType} · added ${d.added}</div></td><td>${fundName(d.fund)}</td><td class="small">${d.targets.map(t=>TARGETS[t].label).join(", ")}</td><td class="n">${d.fields.length}</td>
+    <td>${statusPill(d)}</td>
+    <td class="n">${d.status==="review"||d.status==="second"?`<button class="btn sm primary" onclick="openDoc('${d.id}')">Review</button>`:`<button class="btn sm" onclick="openDoc('${d.id}')">View</button>`}</td></tr>`).join("")}
+  </tbody></table></div>`:`<div class="empty"><b style="color:var(--fg)">No documents in review.</b><br>Choose files under Add data to start.<br><br><button class="btn primary" onclick="go('add')">Add data</button></div>`}</div>`;
+}
+function bulkApprove(){
+  const c=S.queue.filter(d=>d.status==="review" && origFails(d).length===0);
+  c.forEach(d=>approveDoc(d,true)); toast("Approved "+c.length+" document"+(c.length>1?"s":"")+" that passed every check. Logged to the audit trail."); rerender();
 }
 function openDoc(id){S.selected=id;S.activeField=null;go("review")}
 function docChecks(d){ const vals={}; d.fields.forEach(f=>vals[f.k]=f.cur); return SAMPLES[d.sample].checks(vals); }
@@ -510,18 +719,15 @@ function vReview(){
         <div class="row"><button class="btn sm" onclick="resolveField('${f.k}')">Accept as extracted</button></div>`}</div>`:""}
       ${f.flagged&&ck.ok&&f.cur!==f.orig?`<div class="msg pos small">Resolved by your edit.</div>`:""}
     </div>`};
-  const preview = d.sample==="ridge"
-    ? [["NAV", mm(fund.nav), mm(d.fields.find(f=>f.k==="end").cur/1e6)],["NAV as of", fund.asOf, QEND],["Unfunded", mm(fund.priv.unfunded,2), mm(d.fields.find(f=>f.k==="unfunded").cur/1e6,2)],["IRR / TVPI", fund.priv.irr.toFixed(1)+"% / "+fund.priv.tvpi.toFixed(2)+"x", d.fields.find(f=>f.k==="irr").cur.toFixed(1)+"% / "+d.fields.find(f=>f.k==="tvpi").cur.toFixed(2)+"x"]]
-    : [["Upcoming calls","—", mm(d.fields.find(f=>f.k==="amt").cur/1e6,2)+" due "+d.fields.find(f=>f.k==="due").cur],["Unfunded", mm(fund.priv.unfunded,2), mm(d.fields.find(f=>f.k==="unf").cur/1e6,2)]];
+  const preview = previewFor(d,fund);
   return `<div class="pagehead"><div><a href="#queue" class="small">← Review</a><h1 style="margin-top:4px">${fund.name}</h1><p>${d.docType} · ${s.period} · updates: ${d.targets.map(t=>TARGETS[t].label).join(", ")}</p></div>
-    <div class="row">${ro?`<span class="pill ${d.status==="approved"?"ok":"mute"}">${d.status==="approved"?"Approved by "+USER.split(",")[0]:"Sent back"}</span>`:`<span class="pill ${open.length?"warn":"ok"}">${open.length?open.length+" flagged value"+(open.length>1?"s":"")+" to resolve":"All checks resolved"}</span>`}</div></div>
+    <div class="row">${d.status==="second"?`<span class="pill warn">Awaiting second approver</span>`:ro?`<span class="pill ${d.status==="approved"?"ok":"mute"}">${d.status==="approved"?"Approved by "+(d.approvedBy||meName()):"Sent back"}</span>`:`<span class="pill ${open.length?"warn":"ok"}">${open.length?open.length+" flagged value"+(open.length>1?"s":"")+" to resolve":"All checks resolved"}</span>`}</div></div>
   <div class="split">
     <div class="srcpane" id="srcpane"><div class="srcbar"><span>Source · ${esc(d.file)}</span><span>Click a value on either side to match them up</span></div>${sourceDoc(d)}</div>
     <div class="fields">
       ${flagged.length?`<div class="fgroup"><span class="pill warn">${flagged.length}</span>Needs your attention</div>${flagged.map(fx).join("")}`:""}
       <div class="fgroup"><span class="pill ok">${passed.length}</span>Passed automatic checks</div>${passed.map(fx).join("")}
-      ${ro?"":`<div class="approvebar"><div class="diff"><div class="fl" style="margin-bottom:4px">On approval, posts to the dashboard</div>${preview.map(p=>`${p[0]}: ${p[1]} → <b>${p[2]}</b>`).join(" &nbsp;·&nbsp; ")}<br>${edited.length} edited · logged to audit trail as ${USER.split(",")[0]}</div>
-        <div class="row"><button class="btn" onclick="rejectDoc()">Send back</button><button class="btn primary" ${open.length?"disabled":""} onclick="approveDoc()" title="${open.length?"Resolve flagged values first":""}">Approve and post</button></div></div>`}
+      ${approveBar(d,open,edited,preview)}
     </div>
   </div>`;
 }
@@ -529,8 +735,37 @@ vReview.after = ()=>{
   document.querySelectorAll("[data-src]").forEach(el=>el.addEventListener("click",()=>focusField(el.dataset.src)));
   if(S.activeField) highlight(S.activeField,false);
 };
+function previewFor(d,fund){
+  const v={}; d.fields.forEach(f=>v[f.k]=f.cur); const p=fund.priv||{unfunded:0,irr:0,tvpi:0};
+  if(d.sample==="ridge"||d.sample==="west") return [["NAV",mm(fund.nav),mm(v.end/1e6)],["NAV as of",fund.asOf,QEND],["Unfunded",mm(p.unfunded,2),mm(v.unfunded/1e6,2)],["IRR / TVPI",p.irr.toFixed(1)+"% / "+p.tvpi.toFixed(2)+"x",v.irr.toFixed(1)+"% / "+v.tvpi.toFixed(2)+"x"]];
+  if(d.sample==="mdist") return [["Q4 distributions","—",mm(v.amt/1e6,2)+" on "+v.date],["Unfunded",mm(p.unfunded,1),mm(p.unfunded,1)+" (unchanged)"]];
+  return [["Upcoming calls","—",mm(v.amt/1e6,2)+" due "+v.due],["Unfunded",mm(p.unfunded,2),mm(v.unf/1e6,2)]];
+}
+function approveBar(d,open,edited,preview){
+  if(d.status!=="review"&&d.status!=="second") return "";
+  const dual=needsDual(d);
+  if(d.status==="second"){
+    const same=meName()===d.firstBy; const wf=d.fields.find(f=>f.k==="wire");
+    return `<div class="approvebar"><div class="diff"><div class="fl" style="margin-bottom:4px">Second approval for a bank change</div>First approved by <strong>${d.firstBy}</strong> at ${d.firstAt}. Their note: “${esc(wf&&wf.note||"")}”<br>${same?`<span class="neg">You made the first approval. A different person must approve bank changes. Switch user at the top right.</span>`:`Check the note and the source, then approve as the second person.`}</div>
+      <div class="row"><button class="btn" onclick="rejectDoc()">Send back</button><button class="btn primary" ${same?"disabled":""} onclick="approveDoc()">Approve as second approver</button></div></div>`;
+  }
+  return `<div class="approvebar"><div class="diff"><div class="fl" style="margin-bottom:4px">On approval, posts to the dashboard</div>${preview.map(p=>`${p[0]}: ${p[1]} → <b>${p[2]}</b>`).join(" &nbsp;·&nbsp; ")}<br>${edited.length} edited · logged to audit trail as ${meName()}${dual?" · bank change needs a second approver":""}</div>
+    <div class="row"><button class="btn" onclick="rejectDoc()">Send back</button><button class="btn primary" ${open.length?"disabled":""} onclick="${dual?"firstApprove()":"approveDoc()"}" title="${open.length?"Resolve flagged values first":""}">${dual?"Approve and send for second approval":"Approve and post"}</button></div></div>`;
+}
+function firstApprove(){
+  const d=curDoc(); d.status="second"; d.firstBy=meName(); d.firstAt=nowStr();
+  audit.unshift({t:nowStr(), who:me(), what:"First approval: "+d.docType.toLowerCase()+" for "+fundName(d.fund), det:"Bank change verified: “"+((d.fields.find(f=>f.k==="wire")||{}).note||"")+"” · waiting for a second approver · source: "+d.file});
+  toast("Sent for second approval. Switch to M. Chen at the top right to approve."); go("queue");
+}
+function genericSource(d){
+  const s=SAMPLES[d.sample]; const fv=f=>f.money?Math.round(f.orig).toLocaleString("en-US"):f.pct?f.orig.toFixed(1)+"%":f.mult?f.orig.toFixed(2)+"x":f.orig;
+  return `<div class="paper"><div class="hd"><div><h4>${s.title}</h4>${s.sub}<br>Limited Partner: Trustees of Wrenfield College</div><div style="text-align:right">Received<br><b>${s.received.split(" · ")[0]}, 2026</b></div></div>
+    <table><tbody>${d.fields.map(f=>`<tr><td>${f.label}</td><td class="n">${srcVal(f.k,fv(f))}</td></tr>`).join("")}</tbody></table>
+    <div class="fn">Unaudited. Figures in USD.</div><div class="pg">Page 1 of ${s.pages}</div></div>`;
+}
 function srcVal(k,txt){return `<span data-src="${k}">${txt}</span>`}
 function sourceDoc(d){
+  if(SAMPLES[d.sample].title) return genericSource(d);
   if(d.sample==="ridge") return `
   <div class="paper"><div class="hd"><div><h4>Ridgeline Capital Partners IV, L.P.</h4>Partner Capital Account Statement<br>Limited Partner: Trustees of Wrenfield College</div><div style="text-align:right">Period ended<br><b>${srcVal("period","September 30, 2026")}</b><br>Issued November 14, 2026</div></div>
     <b>Capital Account Summary</b> (USD)
@@ -580,31 +815,37 @@ function curDoc(){return S.queue.find(x=>x.id===S.selected)}
 function editField(k,val){const d=curDoc(); const f=d.fields.find(x=>x.k===k); f.cur=parseField(f,val); f.resolved=false; S.activeField=k; route(); toast(docChecks(d)[k].ok?"Value updated. Check now passes.":"Value updated.")}
 function resolveField(k){const d=curDoc(); const f=d.fields.find(x=>x.k===k); const n=$("#note-"+k).value.trim(); if(!n){toast("Add a short reason before accepting a flagged value."); $("#note-"+k).focus(); return;} f.resolved=true; f.note=n; route();}
 function unresolve(k){const f=curDoc().fields.find(x=>x.k===k); f.resolved=false; f.note=""; route();}
-function rejectDoc(){const d=curDoc(); d.status="rejected"; audit.unshift({t:nowStr(),who:USER,what:"Sent back "+d.file,det:"Not posted. Kept in review history."}); toast("Sent back. Nothing was posted."); go("queue");}
-function approveDoc(){
-  const d=curDoc(); const fund=funds.find(f=>f.id===d.fund); const v={}; d.fields.forEach(f=>v[f.k]=f.cur);
+function rejectDoc(){const d=curDoc(); d.status="rejected"; audit.unshift({t:nowStr(),who:me(),what:"Sent back "+d.file,det:"Not posted. Kept in review history."}); toast("Sent back. Nothing was posted."); go("queue");}
+function approveDoc(doc,quiet){
+  const d=doc||curDoc(); const fund=funds.find(f=>f.id===d.fund); const v={}; d.fields.forEach(f=>v[f.k]=f.cur);
   const edits=d.fields.filter(f=>f.cur!==f.orig), notes=d.fields.filter(f=>f.resolved);
   let det="";
-  if(d.sample==="ridge"){
+  if(d.sample==="ridge"||d.sample==="west"){
     const old=fund.nav;
     if(d.targets.includes("nav")){fund.nav=v.end/1e6; fund.asOf=QEND; fund.src="GP statement Q3";}
-    if(d.targets.includes("cash")) fund.priv.unfunded=v.unfunded/1e6;
-    if(d.targets.includes("perf")){fund.priv.irr=v.irr; fund.priv.tvpi=v.tvpi; fund.priv.pme=2.7;}
+    if(fund.priv){ if(d.targets.includes("cash")) fund.priv.unfunded=v.unfunded/1e6;
+      if(d.targets.includes("perf")){fund.priv.irr=v.irr; fund.priv.tvpi=v.tvpi; fund.priv.pme=+(fund.priv.pme+0.4).toFixed(1);} }
     det=`NAV ${mm(old)} → ${mm(fund.nav)} · as of ${QEND}`;
+  } else if(d.sample==="mdist"){
+    det=`Distribution ${money(v.amt)} on ${v.date} recorded (return of capital ${money(v.roc)}, gain ${money(v.gain)}) · matched to custodian cash`;
   } else {
-    if(d.targets.includes("cash")){fund.priv.unfunded=v.unf/1e6; upcoming.push({fund:fund.name,amt:v.amt/1e6,due:v.due,status:"Approved "+nowStr().split(",")[0]});}
+    if(d.targets.includes("cash")&&fund.priv){fund.priv.unfunded=v.unf/1e6; upcoming.push({fund:fund.name,amt:v.amt/1e6,due:v.due,status:"Approved "+nowStr().split(",")[0]});}
     det=`Call ${money(v.amt)} due ${v.due} added to cash flows`;
   }
+  if(d.firstBy) det+=` · wire instructions on file updated to ••••4471 · dual approval: ${d.firstBy} (first), ${meName()} (second)`;
   det+=` · ${edits.length} field${edits.length===1?"":"s"} edited${edits.length?" ("+edits.map(f=>f.label+": "+(f.money?money(f.orig):f.orig)+" → "+fmtField(f)).join("; ")+")":""}`;
   if(notes.length) det+=` · accepted with note: ${notes.map(f=>f.label+" (“"+f.note+"”)").join("; ")}`;
   det+=` · source: ${d.file} · updates: ${d.targets.map(t=>TARGETS[t].label).join(", ")}`;
-  d.status="approved"; d.approvedAt=nowStr();
-  audit.unshift({t:nowStr(),who:USER,what:`Approved ${d.docType.toLowerCase()} for ${fund.name}`,det});
-  S.flashed=fund.id; S.commentary=null; toast("Approved and posted. Logged to the audit trail."); go("dashboard");
+  d.status="approved"; d.approvedAt=nowStr(); d.approvedBy=meName();
+  if(SAMPLES[d.sample].stmt){const o=OUTST.find(o=>o.id===d.fund); if(o) o.done=true;}
+  audit.unshift({t:nowStr(),who:me(),what:`Approved ${d.docType.toLowerCase()} for ${fund.name}`,det});
+  S.commentary=null;
+  if(quiet) return;
+  S.flashed=fund.id; toast("Approved and posted. Logged to the audit trail."); go("dashboard");
 }
 
 /* ---------- IC report ---------- */
-const SECTIONS={perf:"Total fund vs. policy benchmark",alloc:"Asset allocation vs. policy",mgr:"Manager performance",priv:"Private markets and cash flows",comm:"Investment commentary",prov:"Data sources and approvals"};
+const SECTIONS={perf:"Total fund vs. policy benchmark",alloc:"Asset allocation vs. policy",spend:"Spending policy and liquidity",mgr:"Manager performance",priv:"Private markets and cash flows",comm:"Investment commentary",prov:"Data sources and approvals"};
 function draftCommentary(){
   const lag=lagged(), T=total(); const ridge=funds.find(f=>f.id==="ridge");
   const lagPct=(lag.reduce((a,f)=>a+f.nav,0)/T*100).toFixed(1);
@@ -627,6 +868,7 @@ function vReport(){
       <div class="small" style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
         <span><span class="pill ok">✓</span> Public funds and custodian through ${QEND}</span>
         <span><span class="pill ${approvedQ3===privTotal?"ok":"warn"}">${approvedQ3}/${privTotal}</span> Named private funds with approved Q3 NAV</span>
+        <span><span class="pill warn">${outOpen().length}</span> Q3 statements outstanding (<a href="#outstanding">list</a>)</span>
         <span><span class="pill ${pend.length?"warn":"ok"}">${pend.length}</span> Documents waiting in review ${pend.length?`(<a href="#queue">open</a>)`:""}</span>
         <span><span class="pill mute">${lag.length}</span> Lines footnoted as lagged</span>
       </div></div>
@@ -641,6 +883,7 @@ function vReport(){
         <tr><td>Total fund</td>${TOTAL_PERF.fund.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr><tr><td>Policy benchmark</td>${TOTAL_PERF.policy.map(v=>`<td class="n">${v.toFixed(1)}%</td>`).join("")}</tr>
         <tr><td>Excess</td>${TOTAL_PERF.fund.map((v,i)=>{const e=v-TOTAL_PERF.policy[i];return `<td class="n ${e<0?"neg":"pos"}">${sgn(e)}</td>`}).join("")}</tr></tbody></table></div>${growthChart()}</section>`:""}
       ${on.alloc?`<section><div class="eyebrow">Policy compliance</div><h2>Asset allocation vs. policy</h2>${allocBars()}</section>`:""}
+      ${on.spend?`<section><div class="eyebrow">Spending policy</div><h2>Spending and liquidity</h2>${spendingPanel(true)}</section>`:""}
       ${on.mgr?`<section><div class="eyebrow">Managers</div><h2>Public and hedge fund managers vs. benchmark</h2><div class="tablewrap"><table><thead><tr><th>Manager</th><th>Benchmark</th><th class="n">QTD</th><th class="n">Excess</th><th class="n">1 yr</th><th class="n">Excess</th><th class="n">3 yr excess</th></tr></thead><tbody>
         ${funds.filter(f=>f.r&&f.cls!=="ca").map(f=>`<tr><td>${f.name}</td><td class="small muted">${f.bm}</td><td class="n">${f.r[0].toFixed(1)}%</td><td class="n ${f.r[0]-f.r[1]<0?"neg":"pos"}">${sgn(f.r[0]-f.r[1])}</td><td class="n">${f.r[2].toFixed(1)}%</td><td class="n ${f.r[2]-f.r[3]<0?"neg":"pos"}">${sgn(f.r[2]-f.r[3])}</td><td class="n ${f.r[4]-f.r[5]<0?"neg":"pos"}">${sgn(f.r[4]-f.r[5])}</td></tr>`).join("")}</tbody></table></div></section>`:""}
       ${on.priv?`<section><div class="eyebrow">Private markets</div><h2>Private funds and cash flows</h2><div class="tablewrap"><table><thead><tr><th>Fund</th><th class="n">Vintage</th><th class="n">Commitment</th><th class="n">Unfunded</th><th class="n">NAV</th><th>As of</th><th class="n">Net IRR</th><th class="n">TVPI</th><th class="n">PME spread</th></tr></thead><tbody>
@@ -657,6 +900,14 @@ function toggleEdit(){ if(S.editing){S.commentary=$("#comm").innerHTML; toast("C
 /* ---------- Audit ---------- */
 function vAudit(){
   return `<div class="pagehead"><div><h1>Audit trail</h1><p>Every approval, edit and override, with who did it and which file it came from.</p></div></div>
+  <div class="card"><h2>Approval rules and data controls</h2><div class="sub">Prototype settings, showing the controls an office would configure</div>
+    <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:80ch">
+      <li>Nothing reaches the dashboard or the IC report without a named approver.</li>
+      <li>A flagged value needs an edit or a written reason before the document can be approved.</li>
+      <li>Changes to wire or bank instructions need a second approver, who must be a different person from the first.</li>
+      <li>Analysts can approve statements and notices. Directors approve bank changes and finalize the IC report.</li>
+      <li>Source files stay in the endowment's own storage and are not used to train models. Every value links back to its place in the source.</li>
+    </ul></div>
   <div class="card"><ul class="audit">${audit.map(a=>`<li><div class="small muted">${a.t}</div><div><b>${esc(a.what)}</b><div class="small">${esc(a.who)}</div><div class="small muted" style="margin-top:3px">${esc(a.det)}</div></div></li>`).join("")}</ul></div>`;
 }
 
