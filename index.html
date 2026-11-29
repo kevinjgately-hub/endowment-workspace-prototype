@@ -158,7 +158,9 @@ textarea{resize:vertical;min-height:70px;line-height:1.5}
 .diff{font-size:.8rem;color:var(--muted)}
 .diff b{color:var(--fg);font-family:var(--f-mono);font-weight:500}
 .diff strong{color:var(--fg);font-weight:600}
-td .btn{font-family:var(--f-body)}
+td .btn,td .pill{font-family:var(--f-body)}
+.switch{display:inline-flex;gap:6px;align-items:center;font-size:.82rem;font-family:var(--f-body);cursor:pointer;white-space:nowrap}
+.switch input{accent-color:var(--accent);width:16px;height:16px}
 /* report */
 .rep{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.rep{grid-template-columns:minmax(0,1fr)}}
@@ -267,10 +269,18 @@ const audit = [
 ];
 
 /* ---------- Sample documents (what the extraction "finds") ---------- */
+// Auto-accept rules: per source and layout, only for formats with a clean approval history
+const RULES = [
+  {id:"larch", fmt:"Larchmont Multi-Strategy · monthly NAV estimate", src:"Administrator portal", hist:"11 approved, 0 edits", ok:true, on:true, by:"M. Chen", since:"Sep 3", used:3},
+  {id:"mdist", fmt:"Meridian Timber & Infrastructure II · distribution notice", src:"Statements inbox", hist:"5 approved, 0 edits", ok:true, on:false, cap:5},
+  {id:"west", fmt:"Westfall Real Estate Partners V · quarterly statement", src:"GP portal", hist:"6 approved, 0 edits", ok:true, on:false},
+  {id:"harbor", fmt:"Harbor Point Ventures VII · capital call notice", src:"Statements inbox", hist:"13 approved, 0 edits", ok:true, on:false, cap:5},
+  {id:"ridge", fmt:"Ridgeline Capital Partners IV · quarterly statement", src:"GP portal", hist:"7 approved, 3 needed edits", ok:false, why:"Layout changed in Q2 2026. Eligible after 3 clean quarters in a row."},
+];
 const SAMPLES = {
   ridge:{
     file:"Ridgeline_Capital_IV_Q3-2026_Capital_Account_Statement.pdf", kind:"pdf", pages:2, size:"412 KB", received:"Nov 24 · GP portal download",
-    stmt:true, docType:"Quarterly capital account statement", fund:"ridge", period:"Q3 2026 (7/1–9/30/2026)",
+    rule:"ridge", stmt:true, docType:"Quarterly capital account statement", fund:"ridge", period:"Q3 2026 (7/1–9/30/2026)",
     targets:["nav","cash","perf","report"],
     fields:[
       {k:"begin", label:"Beginning NAV (6/30/2026)", v:88612400, money:true, conf:99, loc:"p.1 · Capital account summary"},
@@ -305,7 +315,7 @@ const SAMPLES = {
   },
   harbor:{
     file:"HarborPoint_VII_Capital_Call_14.pdf", kind:"pdf", pages:1, size:"188 KB", received:"Nov 26 · emailed by GP, saved by M. Chen",
-    docType:"Capital call notice", fund:"harbor", period:"Call #14, due 12/10/2026",
+    rule:"harbor", docType:"Capital call notice", fund:"harbor", period:"Call #14, due 12/10/2026",
     targets:["cash","report"], dual:["wire"],
     fields:[
       {k:"amt", label:"Capital call amount", v:2400000, money:true, conf:98, loc:"p.1 · Call summary"},
@@ -328,7 +338,7 @@ const SAMPLES = {
   },
   west:{
     file:"Westfall_REP_V_Q3_2026_Statement.pdf", pages:3, size:"530 KB", received:"Nov 28 · GP portal, collected automatically",
-    stmt:true, docType:"Quarterly capital account statement", fund:"west", period:"Q3 2026 (7/1–9/30/2026)", targets:["nav","cash","perf","report"],
+    rule:"west", stmt:true, docType:"Quarterly capital account statement", fund:"west", period:"Q3 2026 (7/1–9/30/2026)", targets:["nav","cash","perf","report"],
     title:"Westfall Real Estate Partners V, L.P.", sub:"Partner Capital Account Statement · Period ended September 30, 2026",
     fields:[
       {k:"begin", label:"Beginning NAV (6/30/2026)", v:48900000, money:true, conf:99, loc:"p.1 · Capital account"},
@@ -352,14 +362,14 @@ const SAMPLES = {
   },
   mdist:{
     file:"Meridian_II_Distribution_Notice_Nov2026.pdf", pages:1, size:"96 KB", received:"Nov 27 · statements inbox, collected automatically",
-    docType:"Distribution notice", fund:"merid", period:"Distribution dated 11/20/2026", targets:["cash","report"],
+    rule:"mdist", docType:"Distribution notice", fund:"merid", period:"Distribution dated 11/20/2026", targets:["cash","report"],
     title:"Meridian Timber & Infrastructure Fund II, L.P.", sub:"Notice of Distribution · November 20, 2026",
     fields:[
       {k:"amt", label:"Distribution amount", v:1400000, money:true, conf:99, loc:"p.1 · Distribution summary"},
       {k:"date", label:"Payment date", v:"11/20/2026", text:true, conf:99, loc:"p.1 · Distribution summary"},
       {k:"roc", label:"Return of capital", v:1100000, money:true, conf:97, loc:"p.1 · Character of distribution"},
       {k:"gain", label:"Realized gain", v:300000, money:true, conf:97, loc:"p.1 · Character of distribution"},
-      {k:"recall", label:"Recallable portion", v:0, money:true, conf:94, loc:"p.1 · Character of distribution"},
+      {k:"recall", label:"Recallable portion", v:0, money:true, conf:97, loc:"p.1 · Character of distribution"},
     ],
     checks(f){ return {
       amt:{ok:f.amt===f.roc+f.gain, msg:"Equals return of capital + gain. Custodian received $1,400,000 on 11/20/2026."},
@@ -390,6 +400,20 @@ function fmtField(f){ if(f.money) return money(f.cur); if(f.pct) return f.cur.to
 function parseField(f, s){ if(f.text) return s.trim(); const n = parseFloat(String(s).replace(/[$,%x\s]/g,"")); return isNaN(n)? f.cur : n; }
 function total(){return funds.reduce((a,f)=>a+f.nav,0)}
 function toast(msg){const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3400)}
+function ruleFor(d){const s=SAMPLES[d.sample]; return s.rule ? RULES.find(r=>r.id===s.rule) : null;}
+function autoCheck(d,r){
+  const why=[]; const fails=origFails(d);
+  if(fails.length) why.push(fails.length+" automatic check"+(fails.length>1?"s":"")+" failed");
+  const lo=Math.min(...d.fields.map(f=>f.conf)); if(lo<95) why.push("lowest confidence is "+lo+"% (rule needs 95%)");
+  if(needsDual(d)) why.push("wire or bank instructions changed");
+  const amt=d.fields.find(f=>f.k==="amt"); if(r.cap && amt && amt.orig/1e6>r.cap) why.push("amount is above the $"+r.cap.toFixed(1)+"M limit");
+  return {ok:!why.length, why, lo};
+}
+function toggleRule(id,on){
+  const r=RULES.find(x=>x.id===id); r.on=on; if(on){r.by=meName(); r.since="Nov 28";}
+  audit.unshift({t:nowStr(), who:me(), what:(on?"Turned on":"Turned off")+" auto-accept for "+r.fmt, det:on?"Applies only when the source and layout match, every check passes, every value reads at 95% confidence or higher"+(r.cap?", the amount is $"+r.cap.toFixed(1)+"M or less":"")+", and no wire or bank details changed":"Documents in this format go to Review again"});
+  toast(on?"Auto-accept is on for this format. Anything unusual still goes to Review.":"Auto-accept is off for this format."); rerender();
+}
 function nowStr(){return new Date(2026,10,28,15,0).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
 function pending(){return S.queue.filter(d=>d.status==="review"||d.status==="second")}
 function fundName(id){return funds.find(f=>f.id===id).name}
@@ -398,7 +422,7 @@ function openFlags(d){const c=docChecks(d); return d.fields.filter(f=>!c[f.k].ok
 function needsDual(d){const s=SAMPLES[d.sample]; return !!s.dual && s.dual.some(k=>origFails(d).includes(k))}
 function stats(){
   let docs=SEED.docs, clean=SEED.clean, flagged=SEED.flagged, fv=SEED.flaggedValues, man=SEED.manualMin, rev=SEED.reviewMin;
-  S.queue.filter(d=>d.status==="approved").forEach(d=>{docs++; const n=origFails(d).length; if(n){flagged++; fv+=n; rev+=11}else{clean++; rev+=2} man+=MANUAL_MIN[d.docType]||45;});
+  S.queue.filter(d=>d.status==="approved").forEach(d=>{docs++; const n=origFails(d).length; if(n){flagged++; fv+=n; rev+=11}else{clean++; rev+=d.auto?0:2} man+=MANUAL_MIN[d.docType]||45;});
   return {docs, clean, flagged, flaggedValues:fv, pctClean:Math.round(clean/docs*100), manualH:man/60, reviewH:rev/60, saved:(man-rev)/60};
 }
 function outStatus(o){
@@ -600,6 +624,12 @@ function vAdd(){
         <tr><td><b>Statements inbox</b><div class="small muted">statements@wrenfield.edu · attachments from GP emails</div></td><td class="small muted">Checked ${S.synced?"just now":"today 6:00 AM"}</td><td class="n"><span class="pill ok">Connected</span></td></tr>
         <tr><td><b>Custodian</b><div class="small muted">Daily holdings and cash activity, used for automatic checks</div></td><td class="small muted">Loaded today 5:00 AM</td><td class="n"><span class="pill ok">Connected</span></td></tr>
       </tbody></table></div></div>
+    <div class="card"><h2>Auto-accept rules</h2><div class="sub">For formats your team has already reviewed many times. A document is auto-accepted only if it matches the source and layout, every check passes, every value reads at 95% confidence or higher, and no wire or bank details changed. Anything else goes to Review as usual.</div>
+      <div class="tablewrap"><table><thead><tr><th>Source and format</th><th>Status</th><th class="n">Auto-accept</th></tr></thead><tbody>
+      ${RULES.map(r=>`<tr><td><b>${r.fmt}</b><div class="small muted">${r.src} · history: ${r.hist}${r.cap?` · limit $${r.cap.toFixed(1)}M per document`:""}</div></td>
+        <td class="small ${r.ok?"muted":""}">${r.ok?(r.on?`On since ${r.since}, set by ${r.by}${r.used?` · used ${r.used} time${r.used>1?"s":""}`:""}`:"Off"):esc(r.why)}</td>
+        <td class="n">${r.ok?`<label class="switch"><input type="checkbox" id="rule-${r.id}" ${r.on?"checked":""} onchange="toggleRule('${r.id}',this.checked)">${r.on?"On":"Off"}</label>`:`<span class="pill mute">Not eligible</span>`}</td></tr>`).join("")}
+      </tbody></table></div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><div><h2>Received, not yet added</h2><div class="sub" style="margin:2px 0 0">Select what to bring in. The suggested fund and destination are shown on each file.</div></div><button class="btn primary" ${S.pick.length?"":"disabled"} onclick="extractPicked()">Extract selected (${S.pick.length})</button></div>
     ${received.length?`<div class="files" style="margin-top:12px">${received.map(k=>{const s=SAMPLES[k]; const on=S.pick.includes(k); return `<div class="file ${on?"sel":""}"><input type="checkbox" id="pk-${k}" ${on?"checked":""} onchange="togglePick('${k}')" style="margin-top:4px;accent-color:var(--accent)"><div class="ic">PDF</div><div style="min-width:0"><label for="pk-${k}"><b style="word-break:break-all">${esc(s.file)}</b></label><span>${s.received} · ${s.size}</span> ${S.newly.includes(k)?'<span class="pill info">New</span>':""}<div class="small" style="margin-top:6px">Suggested: ${fundName(s.fund)} · ${s.docType}</div><button class="btn ghost sm" style="padding-left:0" onclick="pickSample('${k}')">Change fund or destination</button></div></div>`}).join("")}</div>`:`<div class="empty">Nothing waiting. Check connected sources or drop a file below.</div>`}
     </div>
@@ -638,7 +668,10 @@ function makeDoc(k,file,fundId,targets,docType){
   const s=SAMPLES[k];
   const doc={id:"d"+(docSeq++), sample:k, file, fund:fundId||s.fund, targets:targets||s.targets, docType:docType||s.docType, status:"review", added:nowStr(),
     fields:s.fields.map(f=>({...f, cur:f.v, orig:f.v, resolved:false, note:""}))};
-  S.queue.push(doc); if(file===s.file) S.received=S.received.filter(x=>x!==k); S.pick=S.pick.filter(x=>x!==k); return doc;
+  S.queue.push(doc); if(file===s.file) S.received=S.received.filter(x=>x!==k); S.pick=S.pick.filter(x=>x!==k);
+  const r=ruleFor(doc);
+  if(r && r.on && file===s.file){ const a=autoCheck(doc,r); if(a.ok){ approveDoc(doc,true,{rule:r,lo:a.lo}); r.used=(r.used||0)+1; } else { doc.autoSkip=a.why; doc.autoRule=r; } }
+  return doc;
 }
 function animateExtract(after){
   addStep=3; route(); const rows=[...document.querySelectorAll("#proc div")]; let i=0;
@@ -648,13 +681,19 @@ function animateExtract(after){
 function runExtract(){
   const k=addDraft.sample, file=addDraft.file; const targets=[...document.querySelectorAll(".tgt:checked")].map(i=>i.value); const fundId=$("#dfund").value, dt=$("#dtype").value;
   addDraft.list=[k];
-  animateExtract(()=>{const doc=makeDoc(k,file,fundId,targets,dt); S.selected=doc.id; S.activeField=null; addStep=1; addPick=null; addDraft=null; go("review");});
+  animateExtract(()=>{const doc=makeDoc(k,file,fundId,targets,dt); addStep=1; addPick=null; addDraft=null; afterExtract([doc]);});
 }
 function extractPicked(){
   const keys=S.pick.slice(); if(!keys.length) return;
   addDraft={list:keys, sample:keys[0], file:keys.length===1?SAMPLES[keys[0]].file:keys.length+" documents"};
   animateExtract(()=>{const docs=keys.map(k=>makeDoc(k,SAMPLES[k].file)); addStep=1; addDraft=null;
-    if(docs.length===1){S.selected=docs[0].id; S.activeField=null; go("review");} else {toast(docs.length+" documents extracted. Ones that pass every check can be approved together."); go("queue");}});
+    afterExtract(docs);});
+}
+function afterExtract(docs){
+  const auto=docs.filter(d=>d.auto).length, rest=docs.filter(d=>!d.auto);
+  if(rest.length===1 && docs.length===1){S.selected=rest[0].id; S.activeField=null; go("review"); return;}
+  toast(docs.length+" extracted"+(auto?" · "+auto+" auto-accepted under your rules":"")+(rest.length?" · "+rest.length+" waiting for review":"")+".");
+  go("queue");
 }
 function togglePick(k){const i=S.pick.indexOf(k); if(i<0) S.pick.push(k); else S.pick.splice(i,1); rerender();}
 function syncSources(){
@@ -672,14 +711,14 @@ function syncSources(){
 function vQueue(){
   const items=S.queue.slice().reverse(); const st=stats();
   const clean=S.queue.filter(d=>d.status==="review" && origFails(d).length===0);
-  const statusPill=d=>{ if(d.status==="approved") return `<span class="pill ok">Approved by ${d.approvedBy}</span>`; if(d.status==="rejected") return `<span class="pill mute">Sent back</span>`;
+  const statusPill=d=>{ if(d.auto) return `<span class="pill ok">Auto-accepted</span>`; if(d.status==="approved") return `<span class="pill ok">Approved by ${d.approvedBy}</span>`; if(d.status==="rejected") return `<span class="pill mute">Sent back</span>`;
     if(d.status==="second") return `<span class="pill warn">Awaiting second approver</span>`; const fl=openFlags(d); if(fl) return `<span class="pill warn">${fl} to resolve</span>`;
     return origFails(d).length?`<span class="pill info">Ready to approve</span>`:`<span class="pill ok">Passed every check</span>`; };
   return `<div class="pagehead"><div><h1>Review</h1><p>Extracted documents wait here until a person approves them. Approved data is the only data the dashboard and IC report use.</p></div><button class="btn primary" onclick="go('add')">Add data</button></div>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>${Q} intake so far</h2><span class="small muted">Hours are estimates: typical manual keying and reconciliation time per document type vs. review time here</span></div>
     <div class="grid g-kpi" style="margin-top:6px">
       <div class="stat"><div class="lab">Documents processed</div><div class="val">${st.docs}</div><div class="foot">since 10/1/2026</div></div>
-      <div class="stat"><div class="lab">Passed every check</div><div class="val">${st.clean} <span class="muted">${st.pctClean}%</span></div><div class="foot">approved in bulk, about 2 min each</div></div>
+      <div class="stat"><div class="lab">Passed every check</div><div class="val">${st.clean} <span class="muted">${st.pctClean}%</span></div><div class="foot">${RULES.reduce((a,r)=>a+(r.used||0),0)} auto-accepted by rule, the rest approved in bulk</div></div>
       <div class="stat"><div class="lab">Needed review</div><div class="val">${st.flagged}</div><div class="foot">${st.flaggedValues} values corrected or explained</div></div>
       <div class="stat"><div class="lab">Staff hours</div><div class="val">${st.reviewH.toFixed(1)} <span class="muted">vs. ${st.manualH.toFixed(0)} by hand</span></div><div class="foot">spent reviewing here</div></div>
       <div class="stat"><div class="lab">Hours saved</div><div class="val pos">${st.saved.toFixed(0)}</div><div class="foot">about ${Math.round(st.saved/st.docs*60)} min per document</div></div>
@@ -725,6 +764,8 @@ function vReview(){
   <div class="split">
     <div class="srcpane" id="srcpane"><div class="srcbar"><span>Source · ${esc(d.file)}</span><span>Click a value on either side to match them up</span></div>${sourceDoc(d)}</div>
     <div class="fields">
+      ${d.auto?`<div class="notice ok"><span><b>Auto-accepted</b> under the rule for ${esc(d.autoRule.fmt)}. Same source and layout, every check passed, lowest confidence ${Math.min(...d.fields.map(f=>f.conf))}%. No one has looked at it yet. Spot-check it against the source.</span></div>`:""}
+      ${d.autoSkip&&d.status!=="approved"?`<div class="notice warn"><span><b>Auto-accept is on for this format, but this document needs a person:</b> ${d.autoSkip.join("; ")}.</span></div>`:""}
       ${flagged.length?`<div class="fgroup"><span class="pill warn">${flagged.length}</span>Needs your attention</div>${flagged.map(fx).join("")}`:""}
       <div class="fgroup"><span class="pill ok">${passed.length}</span>Passed automatic checks</div>${passed.map(fx).join("")}
       ${approveBar(d,open,edited,preview)}
@@ -816,7 +857,7 @@ function editField(k,val){const d=curDoc(); const f=d.fields.find(x=>x.k===k); f
 function resolveField(k){const d=curDoc(); const f=d.fields.find(x=>x.k===k); const n=$("#note-"+k).value.trim(); if(!n){toast("Add a short reason before accepting a flagged value."); $("#note-"+k).focus(); return;} f.resolved=true; f.note=n; route();}
 function unresolve(k){const f=curDoc().fields.find(x=>x.k===k); f.resolved=false; f.note=""; route();}
 function rejectDoc(){const d=curDoc(); d.status="rejected"; audit.unshift({t:nowStr(),who:me(),what:"Sent back "+d.file,det:"Not posted. Kept in review history."}); toast("Sent back. Nothing was posted."); go("queue");}
-function approveDoc(doc,quiet){
+function approveDoc(doc,quiet,auto){
   const d=doc||curDoc(); const fund=funds.find(f=>f.id===d.fund); const v={}; d.fields.forEach(f=>v[f.k]=f.cur);
   const edits=d.fields.filter(f=>f.cur!==f.orig), notes=d.fields.filter(f=>f.resolved);
   let det="";
@@ -836,9 +877,10 @@ function approveDoc(doc,quiet){
   det+=` · ${edits.length} field${edits.length===1?"":"s"} edited${edits.length?" ("+edits.map(f=>f.label+": "+(f.money?money(f.orig):f.orig)+" → "+fmtField(f)).join("; ")+")":""}`;
   if(notes.length) det+=` · accepted with note: ${notes.map(f=>f.label+" (“"+f.note+"”)").join("; ")}`;
   det+=` · source: ${d.file} · updates: ${d.targets.map(t=>TARGETS[t].label).join(", ")}`;
-  d.status="approved"; d.approvedAt=nowStr(); d.approvedBy=meName();
+  if(auto) det=`Rule: ${auto.rule.fmt} (turned on ${auto.rule.since} by ${auto.rule.by}) · same source and layout · all ${d.fields.length} checks passed · lowest confidence ${auto.lo}% · `+det;
+  d.status="approved"; d.approvedAt=nowStr(); d.approvedBy=auto?"auto-accept rule":meName(); if(auto){d.auto=true; d.autoRule=auto.rule;}
   if(SAMPLES[d.sample].stmt){const o=OUTST.find(o=>o.id===d.fund); if(o) o.done=true;}
-  audit.unshift({t:nowStr(),who:me(),what:`Approved ${d.docType.toLowerCase()} for ${fund.name}`,det});
+  audit.unshift({t:nowStr(),who:auto?"Auto-accept rule":me(),what:`${auto?"Auto-accepted":"Approved"} ${d.docType.toLowerCase()} for ${fund.name}`,det});
   S.commentary=null;
   if(quiet) return;
   S.flashed=fund.id; toast("Approved and posted. Logged to the audit trail."); go("dashboard");
@@ -891,7 +933,7 @@ function vReport(){
         <p class="small muted" style="margin:0">* Latest available GP valuation, adjusted for cash flows through ${QEND}. PME spread vs. MSCI ACWI, since inception.</p>
         <h3>Known capital calls</h3><div class="tablewrap"><table><tbody>${upcoming.map(u=>`<tr><td>${u.fund}</td><td class="n">${mm(u.amt,2)}</td><td class="n">due ${u.due}</td></tr>`).join("")}</tbody></table></div></section>`:""}
       ${on.prov?`<section><div class="eyebrow">Appendix</div><h2>Data sources and approvals</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Source</th><th>Approved</th></tr></thead><tbody>
-        ${audit.filter(a=>a.what.startsWith("Approved")||a.who==="System").map(a=>`<tr><td>${(w=>w[0].toUpperCase()+w.slice(1))(a.what.replace(/^Approved /,""))}</td><td class="small muted">${esc((a.det.match(/source: ([^·]+)/)||[,"Custodian feed"])[1])}</td><td class="small">${a.who.split(",")[0]} · ${a.t}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+        ${audit.filter(a=>a.what.startsWith("Approved")||a.what.startsWith("Auto-accepted")||(a.who==="System"&&a.what.startsWith("Loaded"))).map(a=>`<tr><td>${(w=>w[0].toUpperCase()+w.slice(1))(a.what.replace(/^(Approved|Auto-accepted) /,""))}</td><td class="small muted">${esc((a.det.match(/source: ([^·]+)/)||[,"Custodian feed"])[1])}</td><td class="small">${a.who.split(",")[0]} · ${a.t}</td></tr>`).join("")}</tbody></table></div></section>`:""}
     </div>
   </div>`;
 }
@@ -905,6 +947,7 @@ function vAudit(){
       <li>Nothing reaches the dashboard or the IC report without a named approver.</li>
       <li>A flagged value needs an edit or a written reason before the document can be approved.</li>
       <li>Changes to wire or bank instructions need a second approver, who must be a different person from the first.</li>
+      <li>Auto-accept can be turned on only for a source and layout with a clean approval history. It applies only when every check passes, every value reads at 95% confidence or higher, any amount is under the rule's limit, and no wire or bank details changed. Auto-accepted documents are labeled in Review and the audit trail.</li>
       <li>Analysts can approve statements and notices. Directors approve bank changes and finalize the IC report.</li>
       <li>Source files stay in the endowment's own storage and are not used to train models. Every value links back to its place in the source.</li>
     </ul></div>
